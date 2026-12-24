@@ -1,0 +1,32 @@
+{
+  "description": "Reference read-only expected outputs for 3-seed wnetr_ens3 on KSLA-0194 Track 1 (01 breath of stella.flac). Never used during inference.",
+  "weights": ["wnetr_s42.pt", "wnetr_s1024.pt", "wnetr_s2026.pt"],
+  "decoder": "dp",
+  "decode_bias": -0.5,
+  "notes": [
+    "Cross-device difference openly documented: CUDA (bfloat16) vs CPU (float32) differs by up to ~0.01 in prob_5ms, causing 1 character difference on Seg B Level 1 (CARRY on CUDA vs CAHRY on CPU at borderline cell 108).",
+    "Seg B Level 2 reads 'CREATE THE FUTURE.' after fixing trailing-window 5ms boundary alignment (vs 'TI E' under unaligned s//5)."
+  ],
+  "segments": {
+    "A": {
+      "level1_dp_cuda": "EVEN IF HUMANITY DIES OUT?",
+      "level1_dp_cpu": "EVEN IF HUMANITY DIES OUT?",
+      "level2_fixed_clock": "EVEN IF HUMANITY DIES OUT,",
+      "level3_single_seg": "EVEN IF HUMANITY DIES OUT,"
+    },
+    "B": {
+      "level1_dp_cuda": "IND WILL CARRY ON THEIR LOVE AND CREATE THE FUTUREAK",
+      "level1_dp_cpu": "IND WILL CAHRY ON THEIR LOVE AND CREATE THE FUTUREAK",
+      "level2_fixed_clock": "IND WIR D CAHRY ON THEIR LOVE AND CREATE THE FUTURE.",
+      "level3_single_seg": "[IND] WILL CARRY ON THEIR LOVE AND CREATE THE FUTURE."
+    },
+    "C": {
+      "level1_dp_cuda": "HE MACUINES THEY LEFT BEH",
+      "level1_dp_cpu": "HE MACUINES THEY LEFT BEH",
+      "level2_fixed_clock": "IHE MACHINES THEY LEFT BEH",
+      "level3_single_seg": "THE MACHINES THEY LEFT [BEH]"
+    }
+  },
+  "level3_stitched_C_4gap_B": "THE MACHINES THEY LEFT BEHIND WILL CARRY ON THEIR LOVE AND CREATE THE FUTURE.",
+  "prob_tolerance_cpu_vs_cuda": 0.02
+}

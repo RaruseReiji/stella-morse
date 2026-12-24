@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+morse_out/
+stella_out*/
+custom_out/
+data_bb/
+runs/
+index.json
+*.wav
+*.npy

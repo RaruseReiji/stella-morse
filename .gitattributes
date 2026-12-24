@@ -1,0 +1,5 @@
+# Preserve exact raw bytes for CAdES-signed SHA-256 manifests and binary artifacts across OS checkouts
+*SHA256SUMS.txt -text
+*.sig.json -text
+*.p7s binary
+*.pt binary
