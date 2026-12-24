@@ -130,10 +130,27 @@ python synth_and_train.py --index index.json --data-dir data_new --out-dir runs/
   --init-weights ../weights/wnetr_s42.pt --freeze-encoder --lr 2e-4 --epochs 8 \
   --hz-range 700 1300 --dot-range 0.030 0.080
 
-# 6. Exact resume from local last.pt (restores optimizer, scheduler & RNG states)
+# 6. Exact checkpoint resume from local last.pt (must match original dataset args & total --epochs)
 python synth_and_train.py --index index.json --data-dir data_bb --out-dir runs/wnetr_s42 \
-  --resume runs/wnetr_s42/last.pt --epochs 26
+  --arch wnetr --corpus "/path/to/local_txt_dir" --hard-neg hard_neg.jsonl \
+  --n-train 25000 --n-val 1500 --n-test 1500 --data-seed 51000000 --seed 42 \
+  --resume runs/wnetr_s42/last.pt --epochs 22 --batch 32
+
+# 7. Continued / extended training with a fresh cosine LR schedule (from best.pt)
+python synth_and_train.py --index index.json --data-dir data_bb --out-dir runs/wnetr_s42_ext \
+  --arch wnetr --corpus "/path/to/local_txt_dir" --hard-neg hard_neg.jsonl \
+  --n-train 25000 --n-val 1500 --n-test 1500 --data-seed 51000000 --seed 42 \
+  --init-weights runs/wnetr_s42/best.pt --lr 3e-4 --epochs 6 --batch 32
 ```
+
+## Reproducibility Scope
+
+| Reproducibility Target | Status |
+| :--- | :--- |
+| Reproduce final *breath of stella* decoding with released weights & your own FLAC | **Complete** (L1/L2/L3 outputs + `tests/test_release.py`) |
+| Reproduce traditional DSP baseline with your own FLAC | **Complete** (`dsp/scan.py`, `dsp/verify.py`) |
+| Train, evaluate, and fine-tune on your own stereo music library | **Complete pipeline provided** (quantitative scores depend on your library/corpus) |
+| Exactly reproduce historical private-library benchmark numbers in `TECHNICAL.md` | **Bounded** by private music library & internal Stage 3 blind Hz estimator |
 
 ## Prior Community Work & Tagline Distinction
 

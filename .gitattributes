@@ -1,5 +1,18 @@
-# Preserve exact raw bytes for CAdES-signed SHA-256 manifests and binary artifacts across OS checkouts
+# Enforce consistent LF line endings for all text files across Windows/Linux/macOS
+* text=auto eol=lf
+
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.svg text eol=lf
+*.txt text eol=lf
+*.pem text eol=lf
+*.yml text eol=lf
+*.cff text eol=lf
+
+# Preserve exact raw bytes for CAdES-signed SHA-256 manifests and binary artifacts
 *SHA256SUMS.txt -text
 *.sig.json -text
 *.p7s binary
 *.pt binary
+*.png binary

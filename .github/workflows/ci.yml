@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  integrity:
+    name: Integrity & Signatures (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify SHA-256 manifests (raw bytes, cross-OS)
+        shell: bash
+        run: |
+          python - << 'EOF'
+          import hashlib
+          from pathlib import Path
+
+          def verify_manifest(manifest_path: Path, base_dir: Path):
+              lines = [l.strip() for l in manifest_path.read_text(encoding='utf8').splitlines() if l.strip()]
+              assert lines, f"Empty manifest: {manifest_path}"
+              failed = []
+              for line in lines:
+                  expected, rel = line.split(None, 1)
+                  fp = base_dir / rel.strip()
+                  if not fp.exists():
+                      failed.append((rel, "MISSING"))
+                      continue
+                  got = hashlib.sha256(fp.read_bytes()).hexdigest()
+                  if got != expected:
+                      failed.append((rel, f"{got[:12]} != {expected[:12]}"))
+              if failed:
+                  raise SystemExit(f"{manifest_path} FAILED ({len(failed)}/{len(lines)}): {failed}")
+              print(f"[PASS] {manifest_path}: {len(lines)}/{len(lines)} files verified.")
+
+          verify_manifest(Path("weights/SHA256SUMS.txt"), Path("weights"))
+          verify_manifest(Path("RELEASE_SHA256SUMS.txt"), Path("."))
+          EOF
+
+      - name: Verify CAdES-B-LT CMS signatures & Root CA fingerprint (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          EXPECTED_FP="5E:4F:16:C2:7C:3A:25:BF:5F:79:8A:CB:87:BB:35:6D:79:2A:F1:1D:20:98:2E:13:8F:00:2C:2E:F1:46:86:17"
+          GOT_FP=$(openssl x509 -in root-ca.pem -noout -fingerprint -sha256 | cut -d= -f2)
+          test "$GOT_FP" = "$EXPECTED_FP"
+          echo "[PASS] Root CA SHA-256 fingerprint verified."
+          openssl cms -verify -binary -inform DER -in weights/SHA256SUMS.txt.p7s -content weights/SHA256SUMS.txt -CAfile root-ca.pem -purpose any -out /dev/null
+          openssl cms -verify -binary -inform DER -in RELEASE_SHA256SUMS.txt.p7s -content RELEASE_SHA256SUMS.txt -CAfile root-ca.pem -purpose any -out /dev/null
+          echo "[PASS] Both CAdES-B-LT CMS signatures verified."
+          (cd weights && sha256sum -c SHA256SUMS.txt)
+          sha256sum -c RELEASE_SHA256SUMS.txt
+
+  regression:
+    name: CPU Regression, Weights & CLI Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU PyTorch and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          pip install numpy scipy soundfile pandas matplotlib numba
+
+      - name: Verify all 6 checkpoints load with weights_only=True
+        run: |
+          python - << 'EOF'
+          from pathlib import Path
+          import torch
+          from morse_sep import load_ensemble
+
+          weights = sorted(Path("weights").glob("*.pt"))
+          assert len(weights) == 6, f"Expected 6 weights, got {len(weights)}"
+          for w in weights:
+              models = load_ensemble([w], torch.device("cpu"))
+              assert len(models) == 1
+              print(f"[PASS] Loaded {w.name} with weights_only=True")
+          EOF
+
+      - name: Run CPU synthetic fixture regression test
+        run: python tests/test_release.py --device cpu
+
+      - name: Verify CLI argument parsers (--help)
+        run: |
+          python morse_sep.py --help > /dev/null
+          python morse_decode.py --help > /dev/null
+          python eval_public.py --help > /dev/null
+          python train/build_index.py --help > /dev/null
+          python train/mine_hard_neg.py --help > /dev/null
+          python train/synth_and_train.py --help > /dev/null
+          echo "[PASS] All CLI --help checks passed."

@@ -38,6 +38,7 @@ from eval_public import evaluate_dataset
 from build_index import read_clip_8k
 
 T_8K = np.arange(64000, dtype=np.float64) / 8000.0
+SYNTH_ALGO_VERSION = "v2"
 ALPHABET = list(string.ascii_uppercase + string.digits + ',.?')
 CONFUSABLE = list('HS5O0BVUILEWFDN')
 DEFAULT_EXCLUDE_PHRASES = [
@@ -45,6 +46,48 @@ DEFAULT_EXCLUDE_PHRASES = [
     'THE MACHINES THEY LEFT BEHIND',
     'WILL CARRY ON THEIR LOVE AND CREATE THE FUTURE',
 ]
+
+
+def hash_texts(texts: set[str]) -> str:
+    if not texts:
+        return 'none'
+    h = hashlib.sha256()
+    for t in sorted(texts):
+        h.update(t.encode('utf8'))
+        h.update(b'\n')
+    return h.hexdigest()[:16]
+
+
+def load_and_validate_hard_negs(hard_neg_path: str, rows: list[dict]) -> tuple[list[dict], str]:
+    if not hard_neg_path:
+        return [], 'none'
+    p = Path(hard_neg_path)
+    if not p.exists():
+        raise FileNotFoundError(f"Hard-negative JSONL not found: {p}")
+    hard_negs = [json.loads(l) for l in p.read_text(encoding='utf8').splitlines() if l.strip()]
+
+    train_raw = {str(r['path']) for r in rows if r['split'] == 0}
+    non_train_raw = {str(r['path']) for r in rows if r['split'] != 0}
+    train_res = {str(Path(r['path']).resolve()) for r in rows if r['split'] == 0}
+    non_train_res = {str(Path(r['path']).resolve()) for r in rows if r['split'] != 0}
+
+    h = hashlib.sha256()
+    for i, hn in enumerate(hard_negs):
+        if 'path' not in hn or 'start' not in hn:
+            raise ValueError(f"Hard-negative entry #{i} missing required 'path' or 'start' field.")
+        p_raw = str(hn['path'])
+        p_res = str(Path(p_raw).resolve())
+        if p_raw in non_train_raw or p_res in non_train_res:
+            raise ValueError(
+                f"Hard-negative entry #{i} belongs to a non-training split (val/test leakage detected): {p_raw}"
+            )
+        if p_raw not in train_raw and p_res not in train_res:
+            raise ValueError(
+                f"Hard-negative entry #{i} is not present in split=0 (train) of the current index: {p_raw}"
+            )
+        h.update(json.dumps(hn, sort_keys=True, ensure_ascii=False).encode('utf8'))
+        h.update(b'\n')
+    return hard_negs, h.hexdigest()[:16]
 
 
 def load_corpus_words(corpus_path: str) -> tuple[list[str], str]:
@@ -265,12 +308,17 @@ def _validate_cache(data_dir: Path, split_name: str, expected_sig: dict) -> bool
 
 def generate_split(rows, index_digest: str, split_name: str, split_id: int, n: int, data_dir: Path,
                    data_seed: int, corpus_words: list[str], corpus_digest: str, hard_negs: list[dict],
-                   dom: dict, forbidden_texts: set[str], workers: int, overwrite_cache: bool) -> tuple[set[str], str]:
+                   hard_neg_digest: str, dom: dict, forbidden_texts: set[str], workers: int,
+                   overwrite_cache: bool) -> tuple[set[str], str]:
     data_dir.mkdir(parents=True, exist_ok=True)
     sig = dict(
+        synth_version=SYNTH_ALGO_VERSION,
         split=split_name, split_id=split_id, n=n, data_seed=data_seed,
         index_digest=index_digest, corpus_digest=corpus_digest,
         n_hard_negs=len(hard_negs) if split_id == 0 else 0,
+        hard_neg_digest=hard_neg_digest if split_id == 0 else 'none',
+        excluded_texts_digest=hash_texts(forbidden_texts),
+        default_exclude_digest=hash_texts(set(DEFAULT_EXCLUDE_PHRASES)),
         dom=dom,
     )
     sig_hash = hashlib.sha256(json.dumps(sig, sort_keys=True).encode()).hexdigest()[:16]
@@ -410,6 +458,16 @@ def train(args, data_dir: Path, out_dir: Path, data_digest: str):
         rck = torch.load(args.resume, map_location=dev, weights_only=False)
         if rck.get('data_digest') and rck['data_digest'] != data_digest:
             raise RuntimeError(f"Resume data_digest mismatch: {rck['data_digest']} != {data_digest}")
+        saved_arch = rck.get('args', {}).get('arch')
+        if saved_arch and saved_arch != args.arch:
+            raise ValueError(f"Exact --resume arch mismatch: checkpoint={saved_arch} != current={args.arch}")
+        saved_t_max = int(rck.get('scheduler', {}).get('T_max', args.epochs))
+        if args.epochs != saved_t_max:
+            raise ValueError(
+                f"Exact --resume requires matching --epochs ({args.epochs} != saved T_max={saved_t_max}) "
+                f"to avoid CosineAnnealingLR learning-rate rebound. For continued/extended training with a "
+                f"fresh LR schedule, use --init-weights <best.pt> --epochs <extra_epochs> --lr <new_lr> instead."
+            )
         model.load_state_dict(rck['model'])
         opt.load_state_dict(rck['optimizer'])
         sched.load_state_dict(rck['scheduler'])
@@ -421,6 +479,9 @@ def train(args, data_dir: Path, out_dir: Path, data_digest: str):
         np.random.set_state(rck['rng_numpy'])
         if dev.type == 'cuda' and rck.get('rng_cuda') is not None:
             torch.cuda.set_rng_state(rck['rng_cuda'].cpu())
+        if start_ep > args.epochs:
+            print(f"[Exact Resume] Checkpoint {args.resume} already completed epoch {start_ep - 1}/{args.epochs}; nothing to do.")
+            return
         print(f"[Exact Resume] Resumed from {args.resume} at epoch {start_ep}/{args.epochs} (best_score={best_score:.3f}).")
 
     ch_w = torch.tensor([0.5, 0.5, 1.5, 1.5], device=dev).view(1, 4, 1)
@@ -537,7 +598,7 @@ def main():
     ap.add_argument('--data-dir', type=str, default='data_bb')
     ap.add_argument('--out-dir', type=str, default='runs/wnetr_s42')
     ap.add_argument('--arch', choices=['wnetr', 'parallel'], default='wnetr')
-    ap.add_argument('--corpus', type=str, default='', help='Optional local .txt file or folder for ~58% word sampling')
+    ap.add_argument('--corpus', type=str, default='', help='Optional local .txt file or folder for ~58%% word sampling')
     ap.add_argument('--hard-neg', type=str, default='', help='Optional hard_neg.jsonl from mine_hard_neg.py')
     ap.add_argument('--n-train', type=int, default=25000)
     ap.add_argument('--n-val', type=int, default=1500)
@@ -570,23 +631,22 @@ def main():
     else:
         print(f"[INFO] Loaded {len(corpus_words)} corpus words (digest={corpus_digest}) for ~58% word sampling.")
 
-    hard_negs = []
-    if args.hard_neg:
-        hard_negs = [json.loads(l) for l in open(args.hard_neg, encoding='utf8') if l.strip()]
-        print(f"[INFO] Loaded {len(hard_negs)} hard negative windows from {args.hard_neg}.")
+    hard_negs, hard_neg_digest = load_and_validate_hard_negs(args.hard_neg, rows)
+    if hard_negs:
+        print(f"[INFO] Loaded {len(hard_negs)} validated split=0 hard negative windows from {args.hard_neg} (digest={hard_neg_digest}).")
 
     dom = dict(hz_range=args.hz_range, dot_range=args.dot_range, leak_range=args.leak_range, snr_range=args.snr_range)
     data_dir = Path(args.data_dir)
     forbidden = set()
     val_used, h_val = generate_split(rows, index_digest, 'val', 1, args.n_val, data_dir, args.data_seed,
-                                     corpus_words, corpus_digest, [], dom, forbidden, args.workers, args.overwrite_cache)
+                                     corpus_words, corpus_digest, [], 'none', dom, forbidden, args.workers, args.overwrite_cache)
     forbidden |= val_used
     if args.n_test > 0:
         test_used, _ = generate_split(rows, index_digest, 'test', 2, args.n_test, data_dir, args.data_seed,
-                                      corpus_words, corpus_digest, [], dom, forbidden, args.workers, args.overwrite_cache)
+                                      corpus_words, corpus_digest, [], 'none', dom, forbidden, args.workers, args.overwrite_cache)
         forbidden |= test_used
     _, h_tr = generate_split(rows, index_digest, 'train', 0, args.n_train, data_dir, args.data_seed,
-                             corpus_words, corpus_digest, hard_negs, dom, forbidden, args.workers, args.overwrite_cache)
+                             corpus_words, corpus_digest, hard_negs, hard_neg_digest, dom, forbidden, args.workers, args.overwrite_cache)
     data_digest = f"{h_tr}_{h_val}"
     train(args, data_dir, Path(args.out_dir), data_digest)
 

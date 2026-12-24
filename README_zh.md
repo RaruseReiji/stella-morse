@@ -129,10 +129,27 @@ python synth_and_train.py --index index.json --data-dir data_new --out-dir runs/
   --init-weights ../weights/wnetr_s42.pt --freeze-encoder --lr 2e-4 --epochs 8 \
   --hz-range 700 1300 --dot-range 0.030 0.080
 
-# 6. 从本地 last.pt 精确断点续训（完整恢复优化器、调度器与随机状态）
+# 6. 从本地 last.pt 精确断点续训（保持与首次训练完全一致的数据参数与总轮数 --epochs）
 python synth_and_train.py --index index.json --data-dir data_bb --out-dir runs/wnetr_s42 \
-  --resume runs/wnetr_s42/last.pt --epochs 26
+  --arch wnetr --corpus "/path/to/local_txt_dir" --hard-neg hard_neg.jsonl \
+  --n-train 25000 --n-val 1500 --n-test 1500 --data-seed 51000000 --seed 42 \
+  --resume runs/wnetr_s42/last.pt --epochs 22 --batch 32
+
+# 7. 追加训练：从已有权重出发，显式指定新的学习率与余弦退火轮数继续优化
+python synth_and_train.py --index index.json --data-dir data_bb --out-dir runs/wnetr_s42_ext \
+  --arch wnetr --corpus "/path/to/local_txt_dir" --hard-neg hard_neg.jsonl \
+  --n-train 25000 --n-val 1500 --n-test 1500 --data-seed 51000000 --seed 42 \
+  --init-weights runs/wnetr_s42/best.pt --lr 3e-4 --epochs 6 --batch 32
 ```
+
+## 复现边界
+
+| 复现目标 | 当前实现程度 |
+| :--- | :--- |
+| 使用公开权重和自备原曲复现最终解码 | **完整**（L1/L2/L3 输出与 `tests/test_release.py` 回归测试） |
+| 使用自备原曲复现传统声学分析基线 | **完整**（`dsp/scan.py`、`dsp/verify.py`） |
+| 使用自有曲库训练、评估与迁移微调 | **已提供完整管线**（定量结果随用户曲库与语料分布而异） |
+| 精确复现技术报告中的历史私人曲库测试集数值 | **受限于**私人曲库无法公开及内部 Stage 3 盲估频模型 |
 
 ## 社区先期破译记录与宣传文案区分
 
