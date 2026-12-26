@@ -1,11 +1,11 @@
 cff-version: 1.2.0
-title: "Stella Morse: 1 kHz Complex-Baseband Cross-Bridge Dual U-Net Separator & Decoder"
-message: "If you use this software, architecture, or methodology in your research, please cite it as below."
+title: "Stella Morse v2.0: Wideband Multi-Harmonic Dual U-Net & Classical DSP Verification Suite"
+message: "If you use this software, architecture, weights, or methodology in your research, please cite it as below."
 type: software
 authors:
   - alias: "RaruseReiji"
-version: "1.0.1"
-date-released: "2026-12-24"
+version: "2.0.0"
+date-released: "2026-12-26"
 repository-code: "https://github.com/RaruseReiji/stella-morse"
 url: "https://github.com/RaruseReiji/stella-morse"
 license-url: "https://github.com/RaruseReiji/stella-morse/blob/main/LICENSE"
@@ -13,6 +13,6 @@ keywords:
   - morse-code
   - cw-detection
   - audio-source-separation
-  - narrowband-signal-separation
+  - multi-harmonic-detection
   - dual-unet
   - complex-baseband

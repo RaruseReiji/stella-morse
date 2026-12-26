@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 520" width="1560" height="520" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <marker id="arr-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7e22ce"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1560" height="520" fill="#f8fafc" rx="14"/>
+
+  <text x="780" y="36" text-anchor="middle" font-size="19" font-weight="700" fill="#0f172a">
+    HighBandOnlyGatedResidual (Order-Shared High-Harmonic Residual Branch, 23.7K Params)
+  </text>
+  <text x="780" y="56" text-anchor="middle" font-size="12" fill="#475569">
+    Odd Harmonics k ∈ {3, 5, 7, 9, 11, 13, 15, 17, 19} [B, 9, 5, 1600] + Base Logit [B, 1600] → Order-Shared Dilated Conv → Masked Attention → Zero-Init Gated Residual
+  </text>
+
+  <!-- Input 1: Base Logit -->
+  <g filter="url(#sh)">
+    <rect x="42" y="100" width="215" height="90" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="149" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Input A: Base Logit</text>
+    <text x="149" y="148" text-anchor="middle" font-size="10.8" fill="#1e40af">logit_base: [B, 1600]</text>
+    <text x="149" y="168" text-anchor="middle" font-size="10" fill="#475569">(5 ms frame rate, 200 Hz)</text>
+  </g>
+
+  <!-- Input 2: High-Band Features -->
+  <g filter="url(#sh)">
+    <rect x="42" y="232" width="215" height="170" rx="10" fill="#faf5ff" stroke="#7e22ce" stroke-width="1.6"/>
+    <text x="149" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#581c87">Input B: High-Band Feats</text>
+    <text x="149" y="278" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7e22ce">[B, 9, 5, 1600] (k=3..19)</text>
+    <line x1="62" y1="290" x2="236" y2="290" stroke="#e9d5ff" stroke-width="1"/>
+    <text x="149" y="308" text-anchor="middle" font-size="9.8" fill="#581c87">ch 0: Narrowband dB Excess</text>
+    <text x="149" y="324" text-anchor="middle" font-size="9.8" fill="#581c87">ch 1: Stereo log(R/L) Ratio</text>
+    <text x="149" y="340" text-anchor="middle" font-size="9.8" fill="#581c87">ch 2: 15 ms Phase Coherence</text>
+    <text x="149" y="356" text-anchor="middle" font-size="9.8" font-weight="700" fill="#7e22ce">ch 3: bw_valid ∈ {0, 1}</text>
+    <text x="149" y="372" text-anchor="middle" font-size="9.8" fill="#581c87">ch 4: Broadband Hi-Hat Flag</text>
+  </g>
+
+  <!-- Identity skip of logit_base across top -->
+  <path d="M 257 145 L 1280 145 L 1280 242" fill="none" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arr-b)"/>
+  <text x="760" y="135" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1d4ed8">Identity Residual Skip: logit_base [B, 1600]</text>
+
+  <!-- Context branch tanh(logit/3) -->
+  <path d="M 257 168 L 302 168 L 302 276 L 326 276" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-b)"/>
+  <text x="302" y="218" text-anchor="middle" font-size="9.8" fill="#1e40af" transform="rotate(-90 292 218)">tanh(logit/3)</text>
+
+  <line x1="257" y1="316" x2="326" y2="316" stroke="#7e22ce" stroke-width="1.8" marker-end="url(#arr-p)"/>
+
+  <!-- Order-Shared Encoder -->
+  <g filter="url(#sh)">
+    <rect x="330" y="214" width="290" height="196" rx="10" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.6"/>
+    <text x="475" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#581c87">Order-Shared 1D Conv Encoder</text>
+    <text x="475" y="256" text-anchor="middle" font-size="10" fill="#6b21a8">Concat [feats, base_ctx] → [B·9, 6, 1600]</text>
+    <rect x="350" y="268" width="250" height="32" rx="5" fill="#ffffff" stroke="#a855f7" stroke-width="1.2"/>
+    <text x="475" y="288" text-anchor="middle" font-size="10.2" font-weight="600" fill="#581c87">Conv1d(6→24, k=7) + GN(4) + GELU</text>
+    <rect x="350" y="308" width="250" height="32" rx="5" fill="#ffffff" stroke="#a855f7" stroke-width="1.2"/>
+    <text x="475" y="328" text-anchor="middle" font-size="10.2" font-weight="600" fill="#581c87">DilatedResBlock1d(24, k=7, d=2)</text>
+    <rect x="350" y="348" width="250" height="32" rx="5" fill="#ffffff" stroke="#a855f7" stroke-width="1.2"/>
+    <text x="475" y="368" text-anchor="middle" font-size="10.2" font-weight="600" fill="#581c87">DilatedResBlock1d(24, k=7, d=4)</text>
+    <text x="475" y="399" text-anchor="middle" font-size="10" font-weight="700" fill="#7e22ce">→ h: [B, 9, 24, 1600]</text>
+  </g>
+  <line x1="620" y1="312" x2="668" y2="312" stroke="#7e22ce" stroke-width="1.8" marker-end="url(#arr-p)"/>
+
+  <!-- Attention Pooling + Post Conv -->
+  <g filter="url(#sh)">
+    <rect x="672" y="214" width="260" height="196" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.6"/>
+    <text x="802" y="238" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">Masked Order Attention</text>
+    <rect x="692" y="254" width="220" height="44" rx="6" fill="#ffedd5" stroke="#ea580c" stroke-width="1.2"/>
+    <text x="802" y="272" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a3412">Conv1d(24→1, k=1) + Mask</text>
+    <text x="802" y="288" text-anchor="middle" font-size="9.6" fill="#c2410c">bw_valid==0 → -1e4 → Softmax(dim=K)</text>
+    <line x1="802" y1="298" x2="802" y2="316" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arr-o)"/>
+    <rect x="692" y="320" width="220" height="32" rx="6" fill="#ffffff" stroke="#fb923c" stroke-width="1.2"/>
+    <text x="802" y="340" text-anchor="middle" font-size="10.2" font-weight="600" fill="#9a3412">Weighted Sum → [B, 24, 1600]</text>
+    <line x1="802" y1="352" x2="802" y2="366" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arr-o)"/>
+    <rect x="692" y="368" width="220" height="30" rx="6" fill="#ffffff" stroke="#fb923c" stroke-width="1.2"/>
+    <text x="802" y="387" text-anchor="middle" font-size="10.2" font-weight="600" fill="#9a3412">Post DilatedResBlock1d(24, k=5)</text>
+  </g>
+  <line x1="932" y1="274" x2="980" y2="274" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arr-o)"/>
+  <line x1="932" y1="354" x2="980" y2="354" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arr-o)"/>
+
+  <!-- Zero-Init Gated Heads -->
+  <g filter="url(#sh)">
+    <rect x="984" y="232" width="210" height="72" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="1089" y="256" text-anchor="middle" font-size="11.2" font-weight="700" fill="#1e3a8a">delta_head (Zero-Init)</text>
+    <text x="1089" y="274" text-anchor="middle" font-size="10" fill="#1e40af">Conv1d(24→1, k=5)</text>
+    <text x="1089" y="290" text-anchor="middle" font-size="9.8" fill="#475569">→ raw_delta [B, 1600]</text>
+  </g>
+  <g filter="url(#sh)">
+    <rect x="984" y="320" width="210" height="72" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="1089" y="344" text-anchor="middle" font-size="11.2" font-weight="700" fill="#92400e">gate_head (bias=-2.5)</text>
+    <text x="1089" y="362" text-anchor="middle" font-size="10" fill="#b45309">Conv1d(24→1, k=5) + σ(·)</text>
+    <text x="1089" y="378" text-anchor="middle" font-size="9.8" fill="#78350f">→ gate ∈ (0, 1) [B, 1600]</text>
+  </g>
+
+  <!-- Hard validity gate from input B -->
+  <path d="M 149 402 L 149 454 L 1280 454 L 1280 356" fill="none" stroke="#7e22ce" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arr-p)"/>
+  <text x="720" y="446" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7e22ce">Hard Bandwidth Gate: any_valid = (Σ bw_valid &gt; 0.5) ∈ {0, 1}</text>
+
+  <line x1="1194" y1="268" x2="1244" y2="286" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-b)"/>
+  <line x1="1194" y1="356" x2="1244" y2="314" stroke="#d97706" stroke-width="1.8" marker-end="url(#arr-a)"/>
+
+  <!-- Combine Node -->
+  <g filter="url(#sh)">
+    <rect x="1248" y="246" width="110" height="106" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/>
+    <text x="1303" y="274" text-anchor="middle" font-size="11.5" font-weight="700" fill="#115e59">Gated Add</text>
+    <text x="1303" y="296" text-anchor="middle" font-size="10" fill="#134e4a">δ = any_valid</text>
+    <text x="1303" y="312" text-anchor="middle" font-size="10" fill="#134e4a">· gate · raw</text>
+    <text x="1303" y="334" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f766e">logit + δ</text>
+  </g>
+  <line x1="1358" y1="299" x2="1394" y2="299" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)"/>
+
+  <!-- Output -->
+  <g filter="url(#sh)">
+    <rect x="1398" y="252" width="128" height="94" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+    <text x="1462" y="282" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Output</text>
+    <text x="1462" y="304" text-anchor="middle" font-size="10.5" font-weight="600" fill="#047857">logit_out</text>
+    <text x="1462" y="324" text-anchor="middle" font-size="10" fill="#065f46">[B, 1600]</text>
+  </g>
+</svg>

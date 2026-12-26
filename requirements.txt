@@ -1,7 +1,7 @@
 # Core inference, training & evaluation dependencies
 # Reference tested environment: Python 3.11/3.12, PyTorch 2.6.0+cu126, NumPy 2.1.3,
 # SciPy 1.14.1, soundfile 0.13.1, pandas 2.2.3, matplotlib 3.9.2, numba 0.61.0
-torch>=2.2.0
+torch>=2.6.0
 numpy>=1.26.0
 scipy>=1.11.0
 soundfile>=0.12.1

@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 660" width="1560" height="660" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <marker id="arr-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7e22ce"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1560" height="660" fill="#f8fafc" rx="14"/>
+
+  <text x="780" y="34" text-anchor="middle" font-size="19" font-weight="700" fill="#0f172a">
+    Stage 3 2D-STFT Detector (0.425M) + Stage 4B 1D-BiGRU Refine (48.1K)
+  </text>
+  <text x="780" y="54" text-anchor="middle" font-size="12" fill="#475569">
+    Dual-Window Stereo STFT → 2D-CNN + BiGRU Multi-Head Detector → Carrier-Locked 30-ch Feature Extraction → 1D-Conv + BiGRU Residual Refiner
+  </text>
+
+  <!-- ===== TOP ROW: STAGE 3 DETECTOR ===== -->
+  <rect x="30" y="76" width="1500" height="250" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="52" y="102" font-size="13.5" font-weight="700" fill="#92400e">Stage 3: Detector (425,131 Params)</text>
+
+  <!-- Input -->
+  <g filter="url(#sh)">
+    <rect x="52" y="124" width="220" height="168" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+    <text x="162" y="150" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">Stereo 8 kHz Input</text>
+    <text x="162" y="170" text-anchor="middle" font-size="10.8" fill="#134e4a">[B, 2, 64000] (8 s)</text>
+    <line x1="72" y1="184" x2="252" y2="184" stroke="#99f6e4" stroke-width="1"/>
+    <text x="162" y="204" text-anchor="middle" font-size="10.5" font-weight="600" fill="#0f766e">Dual-Window STFT</text>
+    <text x="162" y="222" text-anchor="middle" font-size="10" fill="#134e4a">n_fft=400, hop=80 (10 ms)</text>
+    <text x="162" y="238" text-anchor="middle" font-size="10" fill="#134e4a">win ∈ {192, 400}, bins 27..74</text>
+    <text x="162" y="254" text-anchor="middle" font-size="10" fill="#134e4a">(540–1500 Hz, Δf=20 Hz)</text>
+    <text x="162" y="274" text-anchor="middle" font-size="10.5" font-weight="700" fill="#115e59">→ [B, 12, 800, 48]</text>
+  </g>
+  <line x1="272" y1="208" x2="316" y2="208" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- 2D CNN Encoder -->
+  <g filter="url(#sh)">
+    <rect x="320" y="124" width="320" height="168" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1.6"/>
+    <text x="480" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">2D Conv Stack (Conv2d 3×3 + BN + SiLU)</text>
+    <rect x="338" y="160" width="284" height="22" rx="4" fill="#fde68a" stroke="#d97706" stroke-width="1"/>
+    <text x="480" y="175" text-anchor="middle" font-size="10" fill="#78350f">12 → 24 ch (s=1,1) → 24 ch (s=1,2) : [800 × 24]</text>
+    <rect x="338" y="188" width="284" height="22" rx="4" fill="#fcd34d" stroke="#d97706" stroke-width="1"/>
+    <text x="480" y="203" text-anchor="middle" font-size="10" fill="#78350f">24 → 48 ch (s=2,2) → 48 ch (s=1,1) : [400 × 12]</text>
+    <rect x="338" y="216" width="284" height="22" rx="4" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+    <text x="480" y="231" text-anchor="middle" font-size="10" font-weight="700" fill="#78350f">48 → 64 ch (s=1,2) : [400 × 6]</text>
+    <text x="480" y="258" text-anchor="middle" font-size="10.2" fill="#92400e">Permute &amp; Flatten Freq → [B, 400, 384]</text>
+    <text x="480" y="276" text-anchor="middle" font-size="10.2" font-weight="600" fill="#78350f">(20 ms frame rate, 384-d)</text>
+  </g>
+  <line x1="640" y1="208" x2="684" y2="208" stroke="#b45309" stroke-width="1.8" marker-end="url(#arr-a)"/>
+
+  <!-- Projection + BiGRU -->
+  <g filter="url(#sh)">
+    <rect x="688" y="124" width="260" height="168" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="818" y="150" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Temporal Sequence Model</text>
+    <rect x="708" y="166" width="220" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="818" y="185" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e3a8a">Linear(384 → 128)</text>
+    <text x="818" y="201" text-anchor="middle" font-size="10" fill="#1e40af">LayerNorm + Dropout(0.12)</text>
+    <line x1="818" y1="210" x2="818" y2="228" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+    <rect x="708" y="230" width="220" height="48" rx="6" fill="#1e3a8a" stroke="#172554" stroke-width="1.4"/>
+    <text x="818" y="250" text-anchor="middle" font-size="10.8" font-weight="700" fill="#ffffff">2-Layer BiGRU (hidden=96)</text>
+    <text x="818" y="267" text-anchor="middle" font-size="10" fill="#bfdbfe">Output: [B, 400, 192]</text>
+  </g>
+  <line x1="948" y1="208" x2="992" y2="208" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+  <!-- Multi-Head Output -->
+  <g filter="url(#sh)">
+    <rect x="996" y="124" width="236" height="168" rx="10" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.6"/>
+    <text x="1114" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Linear(192 → 54)</text>
+    <text x="1114" y="172" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">ch 0..3 → 4×5 ms Keying [1600]</text>
+    <text x="1114" y="196" text-anchor="middle" font-size="10.5" fill="#5b21b6">ch 4 → Log-Speed [400]</text>
+    <text x="1114" y="220" text-anchor="middle" font-size="10.5" fill="#5b21b6">ch 5 → Activity Logit [400]</text>
+    <text x="1114" y="244" text-anchor="middle" font-size="10.5" fill="#5b21b6">ch 6..53 → 48-Bin Carrier [400, 48]</text>
+    <text x="1114" y="274" text-anchor="middle" font-size="10" fill="#64748b">(Weighted Pool → unit_s, f_c, act)</text>
+  </g>
+  <line x1="1232" y1="208" x2="1276" y2="208" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arr-p)"/>
+
+  <!-- Stage 4A TTA -->
+  <g filter="url(#sh)">
+    <rect x="1280" y="124" width="228" height="168" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <text x="1394" y="150" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Stage 4A: 6-View TTA</text>
+    <text x="1394" y="172" text-anchor="middle" font-size="10.3" fill="#334155">1. Primary View (×2 weight)</text>
+    <text x="1394" y="192" text-anchor="middle" font-size="10.3" fill="#334155">2. Time Reversal</text>
+    <text x="1394" y="212" text-anchor="middle" font-size="10.3" fill="#334155">3–4. Carrier Shift ±7.5 Hz</text>
+    <text x="1394" y="232" text-anchor="middle" font-size="10.3" fill="#334155">5–6. Time Shift ±1.0 s</text>
+    <text x="1394" y="264" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">→ Logit Mean + Median u</text>
+  </g>
+
+  <!-- Routing Stage 3/4A -> Stage 4B -->
+  <path d="M 1394 292 L 1394 344 L 180 344 L 180 398" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#arr-o)"/>
+  <rect x="615" y="332" width="330" height="22" rx="6" fill="#ffedd5" stroke="#ea580c" stroke-width="1.2"/>
+  <text x="780" y="347" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9a3412">Stage 3 Prob + Estimated f_c + Carrier-Locked Features</text>
+
+  <!-- ===== BOTTOM ROW: STAGE 4B REFINE ===== -->
+  <rect x="30" y="366" width="1500" height="262" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="52" y="392" font-size="13.5" font-weight="700" fill="#1e3a8a">Stage 4B: Refine (48,105 Params)</text>
+
+  <!-- 4B Input -->
+  <g filter="url(#sh)">
+    <rect x="52" y="402" width="256" height="196" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+    <text x="180" y="430" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">Stage 4B Inputs</text>
+    <rect x="70" y="446" width="220" height="62" rx="6" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="180" y="468" text-anchor="middle" font-size="10.8" font-weight="700" fill="#115e59">Sequence z: [B, 400, 30]</text>
+    <text x="180" y="485" text-anchor="middle" font-size="9.8" fill="#134e4a">ch 0..3: 4×5ms Stage 3 prob</text>
+    <text x="180" y="500" text-anchor="middle" font-size="9.8" fill="#134e4a">ch 4..29: Carrier-locked narrowband</text>
+    <rect x="70" y="522" width="220" height="58" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2"/>
+    <text x="180" y="544" text-anchor="middle" font-size="10.8" font-weight="700" fill="#075985">Global Context b: [B, 3]</text>
+    <text x="180" y="562" text-anchor="middle" font-size="10" fill="#0369a1">(unit_s_0, f_c, base_detect_score)</text>
+  </g>
+  <line x1="308" y1="477" x2="366" y2="477" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)"/>
+
+  <!-- 1D Conv + BiGRU -->
+  <g filter="url(#sh)">
+    <rect x="370" y="402" width="320" height="150" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="530" y="426" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">1D-Conv + BiGRU Backbone</text>
+    <rect x="392" y="440" width="276" height="44" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="530" y="458" text-anchor="middle" font-size="10.3" font-weight="700" fill="#1e3a8a">Conv1d(30→64, k=5) + BN + SiLU</text>
+    <text x="530" y="474" text-anchor="middle" font-size="10.3" font-weight="700" fill="#1e3a8a">Conv1d(64→48, k=3) + BN + SiLU</text>
+    <line x1="530" y1="484" x2="530" y2="500" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+    <rect x="392" y="502" width="276" height="38" rx="6" fill="#1e3a8a"/>
+    <text x="530" y="525" text-anchor="middle" font-size="10.8" font-weight="700" fill="#ffffff">1-Layer BiGRU (48 → 40×2 = 80 ch)</text>
+  </g>
+
+  <!-- Residual Skip for z[:, :, :4] -->
+  <path d="M 308 446 L 340 446 L 340 578 L 835 578 L 835 546" fill="none" stroke="#ea580c" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arr-o)"/>
+  <text x="580" y="596" text-anchor="middle" font-size="10.2" font-weight="600" fill="#c2410c">Residual Skip: 4 × z[:, :, :4] (Stage 3 Base Logit)</text>
+
+  <line x1="690" y1="477" x2="746" y2="477" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+  <!-- Output Heads -->
+  <g filter="url(#sh)">
+    <rect x="750" y="402" width="380" height="142" rx="10" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.6"/>
+    <text x="940" y="426" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Linear(80 → 6) + Detection MLP</text>
+    <text x="940" y="449" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8">Keying Logit: l = (4·z[:, :, :4] + v[:, :, :4]).flatten()</text>
+    <text x="940" y="472" text-anchor="middle" font-size="10.5" fill="#5b21b6">Refined Speed: u = u_0 · exp(0.12 · tanh(mean(v_4)))</text>
+    <text x="940" y="495" text-anchor="middle" font-size="10.5" fill="#5b21b6">Frame Activity: v_5 [B, 400]</text>
+    <text x="940" y="520" text-anchor="middle" font-size="10.2" fill="#475569">Det MLP(164→40→1) on [mean(h), max(h), b_2/6, p_stats] + 0.3·b_2</text>
+  </g>
+  <line x1="1130" y1="477" x2="1196" y2="477" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arr-p)"/>
+
+  <!-- Final Output -->
+  <g filter="url(#sh)">
+    <rect x="1200" y="410" width="308" height="134" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+    <text x="1354" y="438" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">Outputs</text>
+    <text x="1354" y="464" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">Refined 5 ms Prob: [B, 1600]</text>
+    <text x="1354" y="486" text-anchor="middle" font-size="10.8" fill="#065f46">Refined Speed u, Carrier f_c</text>
+    <text x="1354" y="508" text-anchor="middle" font-size="10.8" fill="#065f46">Window Detection Score a</text>
+    <text x="1354" y="530" text-anchor="middle" font-size="10.2" fill="#64748b">→ Soft DP / Fixed-Clock DP → Text</text>
+  </g>
+</svg>

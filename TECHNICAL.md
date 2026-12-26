@@ -1,111 +1,168 @@
-# Technical Specification: 1 kHz Complex-Baseband Cross-Bridge Dual U-Net + BiGRU
+# Stella Morse 2.0 technical report
 
-> **Language**: English | [中文技术规范 (Chinese)](TECHNICAL_zh.md)  
-> **Repository**: [`https://github.com/RaruseReiji/stella-morse`](https://github.com/RaruseReiji/stella-morse)
+[中文](TECHNICAL_zh.md) · [Phase 1 (v1.0.1) Spec](TECHNICAL_v1.md) · [Per-trial edit counts](paired_counts.csv) · [Recompute results](recheck_counts.py)
 
-## 1. Narrowband 1 kHz Complex-Baseband Frontend
+The clearest improvement over v1.0.1 is on weak keyed signals with odd harmonics. On matched development mixtures at the nominal carrier, character error rate (CER) fell from **29.32% to 12.60%**. On pure sine signals, it went from **29.32% to 30.14%**. We therefore report the waveform and the carrier offset alongside each result.
 
-1. Stereo audio is resampled to $f_s = 8000\text{ Hz}$ (`[2, 64000]` for an 8 s window).
-2. Both channels are co-phase demodulated by the same local oscillator $\exp(-j 2\pi f_c t)$, low-pass filtered with a **193-tap (192nd-order) linear-phase Kaiser FIR filter** ($\beta=6.0$, cutoff $120\text{ Hz}$), scaled by $2.0$, and decimated $8\times$ to **1 kHz complex baseband** (`[2, 8000]`, 1 ms temporal resolution).
-   * Measured in-band linearity error: $\max|\mathcal{D}(b+s) - (\mathcal{D}(b)+\mathcal{D}(s))| = 8.43\times 10^{-8}$.
-   * Measured **approximate round-trip narrowband reconstruction** NRMSE ($\mathcal{D}\to\mathcal{U}$ on an in-band signal): $3.82\times 10^{-5}$. *(Note: 8 kHz resampling, 120 Hz low-pass filtering, and decimation discard out-of-band audio; reconstruction is approximate within the selected ±120 Hz narrow band, not full-band lossless.)*
-3. A single scalar RMS across both stereo channels normalizes the window while preserving stereo panning cues. We form common-mode $M=(R+L)/2$, differential-mode $D=(R-L)/2$, and a 501 ms sliding adaptive complex stereo residual $z = R - \alpha (L - 0.2 R)$, stacked as real/imag channels into **`[B, 6, 8000]`** (`md_res`).
+Only the synthetic mixtures have known transcripts. For *breath of stella*, we separate measured key activity, decoder output, and the proposed reading.
 
-## 2. W-NETR-Inspired Cross-Bridge Dual U-Net + BiGRU (`wnetr`, 7.27M Params)
+## 1. Reproduce the conditional decode
 
-Inspired by the dual-branch "W"-shaped topology of **One-Dimensional W-NETR for Non-Invasive Single Channel Fetal ECG Extraction** ([PubMed 37043321](https://pubmed.ncbi.nlm.nih.gov/37043321/)) and **Mixture Consistency Projection** ([arXiv:1811.08521](https://arxiv.org/abs/1811.08521)). Instead of the original paper's Transformer encoder, our bottleneck uses dilated 1D convolutions + a 2-layer Bidirectional GRU (code name `wnetr`):
+Use your own stereo 44.1 kHz copy of the first track of KSLA-0194, with the original leading silence intact. Run the following Python from the repository root after installing the dependencies. Each segment includes roughly half a second of real lead-in. We supply segment boundaries, carrier and dot length. The latter comes from a fit to interior pulses outside the disputed regions. The CLI estimates grid phase from transitions.
 
-* **Left Branch (`U_bg`, ~3.6M)** and **Right Branch (`U_morse`, ~3.6M)**: two 4-stage 1D Residual U-Nets (`1ms → 2ms → 4ms → 8ms → 16ms`, channels `32 / 64 / 112 / 160 / 208`, GroupNorm + SiLU + kernel 5). Each 16 ms bottleneck (500 steps = 8 s) contains 4 dilated residual conv blocks (`dilation = 1, 2, 4, 8`) followed by a 2-layer BiGRU (hidden `104×2`).
-* **4× Per-Scale Cross-Branch `tanh` Feature Modulation Bridges (`+44k` params)**: at every decoder scale $k \in \{3, 2, 1, 0\}$ (`8ms, 4ms, 2ms, 1ms`), `U_bg`'s decoder feature $db_k$ is projected via `GroupNorm → Conv1×1 → tanh` and subtracted from `U_morse`'s encoder skip $m_k$:
-  $$m_k^{\text{mod}} = m_k - \tanh\big(\text{Conv}_{1\times 1}(\text{GN}(db_k))\big)$$
-  Because `tanh` is signed, this acts as bounded signed feature modulation across scales.
-* **Mixture Consistency Projection**: $\Delta = X_{LR} - (\hat{T}_{\text{raw}} + \hat{B}_{\text{raw}})$, $\hat{T} = \hat{T}_{\text{raw}} + 0.5\Delta$, $\hat{B} = \hat{B}_{\text{raw}} + 0.5\Delta$, enforcing exact in-band additivity $\hat{T} + \hat{B} = X_{LR}$.
-* **Shared Representation Caveat**: `KeyingHead` takes `U_morse`'s decoder features `dm0`, $\hat{T}$, and $|\hat{T}_{L,R}|$. Therefore, the separated audio WAV and the decoded text are **correlated outputs of the same network**, not two statistically independent verifications.
+```python
+from pathlib import Path
+import subprocess, sys
 
-## 3. From Separated Audio to Morse Text: Output Pipeline & Decoding Levels
+audio = Path("01 breath of stella.flac")
+weights = [f"weights/v2_wideband_s{s}.pt" for s in (42, 1024, 2026)]
+for name, start, end, fc, ms in [
+    ("A", 22.266, 35.500, 1000, 47.083267),
+    ("B", 136.837, 161.740, 1000, 47.065257),
+    ("C", 216.376, 227.500, 1056, 46.203480),
+]:
+    subprocess.run([
+        sys.executable, "morse_sep_v2.py", "--input", str(audio),
+        "--weights", *weights, "--start", str(start), "--end", str(end),
+        "--fc", str(fc), "--unit-ms", str(ms), "--out-json", name + ".json"
+    ], check=True)
+```
 
-### 3.1 Direct Physical Outputs (8 kHz Band-Limited Audio)
-During inference (`morse_sep.py`), overlapping 8 s windows (2 s hop, Hann overlap-add with 5 ms-aligned trailing windows) are averaged across the 3-seed ensemble, rescaled by the original RMS, $8\times$ interpolated, and upconverted via $\text{Re}(\cdot \times \exp(+j 2\pi f_c t))$:
-* `*_morse_extracted_raw_f32_8k.wav`: raw physical-scale separated stereo Morse (IEEE float32, no peak normalization).
-* `*_morse_extracted_8k.wav`: playable stereo Morse scaled by `0.9 / orig_peak` (logged in `*_meta.json`).
-* `*_morse_R_normalized_8k.wav`: playable mono R-channel Morse scaled by `0.85 / max(|R|)` for ear verification.
-* `*_accompaniment_residual_8k.wav`: `orig_8k - morse_8k`, scaled by `0.9 / orig_peak`.
+The CPU and CUDA runs tested here agreed on the following strings. Different source offsets or numerical environments may change marginal decisions.
 
-### 3.2 Keying Probability Head (`KeyingHead`)
-`KeyingHead` applies $5\times$ average pooling to `[dm0, T_hat, |T_hat_L|, |T_hat_R|]` to reach **200 Hz (5 ms)** and predicts continuous keying probabilities `prob_5ms` and dot duration `unit_s`. *(External CW decoders can also be applied directly to the exported Morse WAVs.)*
+**Variable-duration decoding** (`l1_blind_dp`). This search uses the supplied dot length.
 
-### 3.3 Decoding Levels (Level 1 vs. Level 2 vs. Level 3)
+```text
+A  VEN IF HUMANITY DIES OUT?
+B  IND WILL CARRY ON THEIR LOVE AND CREATE TIEE FUTUA EAK
+C  HE MACHINES THEY LEFT BEH
+```
 
-| Level | Name | Inputs Used | External Priors | How It Works | Notes / Limitations |
-|---|---|---|---|---|---|
-| **Level 1 (`dp`, default)** | **Free-Duration Soft DP** (`morse_decode.py:decode_soft_dp`) | `prob_5ms`, predicted `unit_s`, `bias=-0.5` | Segment window & carrier Hz only (**no clock grid, no dictionary**) | Semi-Markov Viterbi DP over 5 ms log-odds, comparing 3/7 and 4/8 gap hypotheses (`stage3/soft.py` exact port). Records raw dot/dash patterns for every emitted `?` to separate unknown codes from valid `?` (`..--..`). | Allows slight mark/gap duration flexibility; sensitive to carrier/window perturbations on weak passages. *(A legacy binary threshold baseline is also available via `--decoder simple`.)* |
-| **Level 2** | **Fixed-Clock DP** (`decode_fixed_clock_dp`) | `prob_5ms` + reference `(start_s, rate_hz, n_cells)` | **Uniform clock grid** (**no dictionary**) | Samples `prob_5ms` at each cell center and runs DP over legal Morse characters with 4/8-cell gaps. | Removes timing drift while remaining dictionary-free. Because each cell is compressed to a single center value, a narrow dip right at a cell center can split a letter (e.g., `WILL → WIL D`). |
-| **Level 3** | **Optional CMUdict Lattice** (`decode_lexicon_lattice`) | Cell probabilities + external `cmudict` | **English vocabulary** (+ optional `C + 4 assumed blank cells + B` stitch) | Word-level DP (`stage4a/words4.py` exact port) allowing incomplete edge fragments (`fragments=True`) or full words across the stitched C→B sequence (`fragments=False`). | Used only for linguistic cross-check. Skipped cleanly with an explicit message if CMUdict is unavailable. |
+**Free-boundary grid decoding** (`flex_grid_dp`). This search allows blank prefixes and suffixes and assumes four cells between letters and eight between words. It uses a Morse alphabet without an English dictionary.
 
-## 4. Training & Model Selection Protocol
+```text
+A  VEN IF HUMANITY DIES OUT,
+B  IND WILL CARRY ON THEIR LOVE AND CREATE TI E FUTURE.
+C  HE MACHINES THEY LEFT BEH
+```
 
-* **Internal Training Set (`train25k`)**: 25,000 train (1,459 tracks, album/MD5/fingerprint isolated, target track & KSLA-0194 excluded) + 1,500 split-stem val (189 tracks), 20% pure-music negatives (including 414 hard `split=0` backgrounds), ~58% corpus words + random + confusable strings, cross-split exact-string dedup (0 full-string overlap with val/test/regression sets; note that short substrings such as `BEHIND` [32×] or `WILL` [43×] can naturally occur in corpus phrases).
-* **Sampling Ranges**: carrier 620–1450 Hz (50% in 920–1120 Hz), dot 25–100 ms (50% in 38–58 ms), ±8 Hz drift, 50/50 phase reset/continuous, ±6 Hz demod offset, 0–0.45 left leakage, echo, sustained/periodic interference, SNR −12..+18 dB. *(These are training sampling distributions, not uniform accuracy guarantees across every corner of the parameter box.)*
-* **Exact Selection Metric**: `sel_score = all_cer + 0.3 * weak_cer + 0.2 * weak_dot_miss_1to1 + 5.0 * neg_sil_fp_pct` (all in percentage points; lower is better). Note that `neg_sil_fp_pct` is the **mean frame false-positive percentage** on pure-music windows, NOT the per-window event count.
-* **Public Training Parity**: `train/synth_and_train.py` implements the same corpus sampling (`--corpus`), cross-split dedup, hard-negative injection (`--hard-neg`), separate `--data-seed` / `--seed`, exact selection score, `--init-weights` / `--freeze-encoder` warm-start, and `--resume last.pt` exact state restoration.
+The question mark in A marks an unrecognized pattern, `--..-.`. A literal question mark would be `..--..`. The detailed decoder retains the distinction, while the CLI text field loses it.
 
-## 5. Verified Benchmarks (Auto-Audited from Checkpoints & Paired v2 Replay)
+### Proposed reading
 
-### 5.1 Internal Frozen `stage3/val` (3,000 windows, Stage 3 automatic Hz) & Split-Stem Val (1,500 windows, known/offset Hz)
+> EVEN IF HUMANITY DIES OUT, THE MACHINES THEY LEFT BEHIND WILL CARRY ON THEIR LOVE AND CREATE THE FUTURE.
 
-| Model | Params | Best/Total Ep | `stage3/val` ALL CER | Weak CER | Weak Dash-Split | Clean CER | Neg Events/win | Neg Frame FP % | Split-Val R-ch SI-SDR (gain) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Prior 4B Baseline | 472k | — | 20.15% | 57.58% | — | 0.69% | 0.681 | — | — |
-| `SingleUNet` (`lr`, small) | 1.58M | 22/24 | 18.30% | 53.46% | — | 0.60% | 0.779 | 0.57% | +8.47 dB (+15.77) |
-| `SingleUNet` (`md`, small) | 1.58M | 22/24 | 17.96% | 53.35% | — | 0.44% | 0.705 | 0.50% | +8.54 dB (+15.85) |
-| `SingleUNet` (`md_res`, small) | 1.58M | 20/24 | 17.60% | 53.65% | — | 0.44% | 0.707 | 0.48% | +8.36 dB (+15.66) |
-| `SingleUNet` (`md_res`, large) | 7.06M | 18/18 | 16.26% | 50.16% | — | 0.34% | 1.225 | 0.90% | +9.79 dB (+17.10) |
-| `CascadedDualUNet` (large) | 7.23M | 18/18 | 15.99% | 49.82% | — | 0.18% | 0.884 | 0.64% | +9.62 dB (+16.93) |
-| `ParallelDualUNet` `s42` | 7.23M | 18/18 | 14.95% | 47.50% | 7.04% | 0.16% | 0.636 | 0.44% | +10.39 dB (+17.69) |
-| `ParallelDualUNet` `s1024` | 7.23M | 22/22 | 14.22% | 46.35% | 6.28% | 0.10% | 0.741 | 0.55% | +10.62 dB (+17.92) |
-| `ParallelDualUNet` `s2026` | 7.23M | 22/22 | 14.41% | 46.23% | 6.35% | 0.15% | 0.723 | 0.51% | +10.26 dB (+17.57) |
-| `ParallelDualUNet` 3-Seed Ens | 3×7.23M | — | **13.50%** | **44.16%** | 5.82% | 0.11% | 0.409 | — | +11.03 dB (+18.34) |
-| `WNetCrossBridge` `s42` | 7.27M | 22/22 | 14.25% | 45.87% | 5.72% | 0.17% | 0.799 | 0.64% | +10.53 dB (+17.83) |
-| `WNetCrossBridge` `s1024` | 7.27M | **20/22** | 14.50% | 46.29% | 6.16% | 0.15% | 0.463 | 0.33% | +10.48 dB (+17.79) |
-| `WNetCrossBridge` `s2026` | 7.27M | 22/22 | 14.52% | 46.44% | 5.74% | 0.16% | 0.553 | 0.42% | +10.61 dB (+17.91) |
-| **`WNetCrossBridge` 3-Seed Ens (Default)** | **3×7.27M** | — | 13.60% | 44.32% | **4.84%** | **0.08%** | **0.344** | **0.27%** | **+11.36 dB (+18.66)** |
+This candidate predates the present experiments. It uses the order A → C → B, joins BEH and IND across separate parts of the song, restores initial letters and punctuation, and reads the final TI E as THE. The recording does not contain a continuous gap between BEH and IND. Earlier exploratory work used the proposed letters to identify regions for further study. An earlier scan without the segment hints found A and missed B and C.
 
-*Split-stem validation non-fitted right-channel complex SNR: `11.89 dB` (`parallel_ens3`) → `12.24 dB` (`wnetr_ens3`); 300 pure-music negative normalized residual power: `−46.52 dB` → `−46.75 dB`.*
+## 2. What changed in the recording?
 
-### 5.2 Out-of-Training 344-Track Regression Set (Paired v2 Replay, 3,000 Positives, Single-View Stage 3 Hz)
+### 2.1 One cell in CARRY
 
-All 3,000 positive mixes were reconstructed with the exact `stage3/synth.render` pipeline (preserving channel swap, gain, all 643 extra interferences, echoes, and int16 quantization) and demodulated at single-view Stage 3 predicted Hz (no gate, no clock, no dictionary):
+The first R in CARRY spans B105–111, indexed from zero. In binary key states, R is `1011101` and H is `1010101`. Only B108 differs.
 
-| Model & L1 Decoder | ALL CER (3,000) | Weak CER (474) | Mid CER (1,556) | Clean CER (970) | Weak Dash-Split |
-|---|---:|---:|---:|---:|---:|
-| Prior 4B (ungated `rawB`) | 23.28% | 66.00% | 24.21% | 0.95% | — |
-| `parallel_ens3` (L1 soft DP) | 15.89% | 52.57% | **14.50%** | **0.24%** | 5.86% |
-| **`wnetr_ens3` (L1 soft DP, Default)** | **15.86%** | **52.13%** | 14.57% | 0.25% | **4.97%** |
-| `parallel_ens3` (`--decoder simple`) | 16.84% | 54.25% | 15.79% | 0.27% | — |
-| `wnetr_ens3` (`--decoder simple`) | 17.22% | 55.01% | 16.24% | 0.34% | — |
+![First R in CARRY. Blue dotted line, v1.0.1. Orange dashed line, 8F with high frequencies off. Green solid line, 8F with high frequencies on.](assets/post101_carry.png)
 
-* **Track-level paired bootstrap (5,000 resamples, `wnetr_ens3` minus `parallel_ens3`)**: Total CER Δ = `−0.032 pp` (95% CI `[−0.287, +0.223]`, statistically tied); Weak CER Δ = `−0.447 pp` (95% CI `[−1.539, +0.625]`); **Weak Dash-Split Δ = `−0.891 pp` (95% CI `[−1.457, −0.326]`)**.
-* **Natural music diagnostics**: On 1,500 simple random 8 s windows (3.33 hours, covering 327 of 344 tracks; 3 windows overlap the 50-window 4B hard-FP replay set), `wnetr_ens3` gives `0.576%` mean frame FP and `13.80 win/hr` under a simple unmerged `>=0.3s & >=2 chars` activity gate (not directly comparable to 4B's merged `1.39 seg/hr` detector). For whole-library sweeps, pair this separator with a calibrated existence gate.
-* **Note on carrier Hz provenance**: The tables above use Stage 3's automatic single-view Hz (from internal workspace evaluation). The public `eval_public.py` evaluates without legacy Stage 3 weights using known/offset-demodulated Hz (`f_demod = f ± 6 Hz`).
+All three paths used 135.00–161.74 s, a 1000 Hz carrier, three seeds, and each version's own overlap processing. Using an origin of 137.337 s and 21.25 cells/s, the center of B108 falls at 142.4429 s. The mean key scores over the central 60% of that cell were **0.434 for v1.0.1, 0.607 for 8F with the high band disabled, and 0.912 for 8F with it enabled**. All three variable-duration decodes contained CARRY. Switching the high band on and off at fixed 8F weights isolates the contribution of that input. A version-to-version comparison also changes training and architecture. Scores are not calibrated letter probabilities.
 
-## 6. Generalization Scope, Fine-Tuning & Mono / Center-Panned Audio
+A separate classical measurement on the original difference channel used a 1001 Hz reference. At B108 the 17th and 19th harmonics exceeded adjacent sidebands by 22.0 and 25.1 dB. At B38 the corresponding values were 30.5 and 31.7 dB. These measurements and the model outputs share one recording.
 
-* **Out-of-the-box suitability**: Stereo polyphonic music with panned narrowband Morse (`R`-dominant with `0–0.45` `L` leakage, or `L`-dominant via `--swap-lr`), carrier in the 620–1450 Hz training range (highest density 920–1120 Hz, tolerates ±5 Hz tuning offset), dot 25–100 ms (highest density 38–58 ms), in-band SNR −12..+18 dB.
-* **Post-training / fine-tuning (experimental starting point)**: Initialize with `--init-weights weights/wnetr_s42.pt`, optionally pass `--freeze-encoder`, set domain overrides (`--hz-range`, `--dot-range`, `--leak-range`, `--snr-range`), and tune learning rate (e.g., `1e-4` to `3e-4`) and epochs on your own validation split. For general non-Morse OOK/beacon/CW tasks, the complex-baseband separator can serve as an experimental starting point, while the Morse codebook, gap ratios, speed head, and lexicon lattice must be adapted to the target protocol.
-* **Mono or Center-Panned (`L = R`) Audio**: **Not suitable with the released `md_res` weights** (since $D = (R-L)/2 \equiv 0$ and $z \approx 0$ when $L = R$). No pre-trained mono checkpoint exists in this repository. Adapting to mono requires changing the input from 6 channels to 2 channels (`[Re(X), Im(X)]`), waveform output heads from 4 to 2 channels, Mixture Consistency Projection to 2 channels, and `KeyingHead` to single-channel amplitude (or training a 6-channel model with 30–50% `leak = 1.0` stereo-dropout augmentation). These mono variants remain untested experimental directions.
+### 2.2 Disputed cells
 
-## 7. Reference Audio & Prior Community Work
+The eight readings below are correlated sensitivity checks from archived inference traces. They combine 8E and 8F, two real lead-ins (0.5 and 2.5 s) and two clocks (6R and the later local fit). A hit requires the mean key score around the center of a cell to reach 0.5. This differs from the common-crop experiment above and the CLI's automatic phase estimate.
 
-* **Reference CD / EAC Identifiers**: Key Sounds Label — *Stella of The End (終のステラ) Original Soundtrack* (`KSLA-0194`, 30-track Audio CD), Track 1 (`01 breath of stella`, 44.1 kHz / 16-bit stereo): TOC `0:00.00`, Length `3:55.35` (Sectors `0–17659`), EAC Copy CRC `9545D3A8`, AccurateRip v2 `[E0A06BE6]` (confidence 6), Peak `96.4%`.
-* **Prior Community Decoding**:
-  * カデミ (`@Cadimina_`, 2022-10-02), archived on [BLANK COIN p.9](https://blankcoin.com/?p=10144&page=9), decoded the OP outro's first 11 letters as `THEMACHINES` (matching our Segment C `216.876 s+`).
-  * 京美同 ([kuvnlovers.hatenablog.com, 2023-01-27](https://kuvnlovers.hatenablog.com/entry/2023/01/27/192542)) noted the outro Morse without a full decode.
-  * Distinct from the promotional English tagline (*"Even if humanity dies, the machines we have created will inherit our love and create the future."*, also seen in Bilibili `BV1sN411U79g`): acoustic measurements on the OST confirm `DIES OUT` (not `DIES`), `THEY` (not `WE`), and `CARRY ON THEIR` (not `INHERIT OUR`).
+|Location|Hits|Interpretation|
+|---|---:|---|
+|A0, initial E|0/8|Earlier low-band measurements support it. Recovery depends on carrier and lead-in.|
+|A231–233|8, 0, 0|The last dash appears truncated, also in the shorter game version.|
+|B0, B2, IND|8/8 each|The first dot is more fragile, with a minimum of 0.563. Vocal removal may suppress it.|
+|B38, WILL|8/8|Minimum 0.939. High-band score above all 180 interior reference blanks.|
+|B108, CARRY|8/8|Minimum 0.850. Also above all 180 blanks. A separate +2.5 Hz test still produced CAHRY.|
+|B256, LOVE|8/8|Minimum 0.995. Strong model agreement, weaker spectral support.|
+|B371, B373, final THE|0, 8|Little support for the first dot. The second is frequency-sensitive.|
+|B451, period|0/8|Earlier low-band amplitude exceeded by only 2 of 27 nearby reference blanks. Missed here.|
+|C0–2, initial T|0/8 each|Only 0, 0 and 4 of 128 reference blanks reached the measured low-band amplitudes. The models disagree with the acoustic evidence.|
 
-## 8. References
+Reference blanks came from the existing candidate. The local fit excluded disputed spans, using robust regression on residual pulse centroids and holding out every fourth interior pulse. Median absolute errors on held-out pulses changed from 6.49 to 7.19 ms for A, 7.24 to 5.73 ms for B, and 7.82 to 5.03 ms for C. Only B38 and B108 jointly met the stability, upper-five-percent physical rank and paired injection criteria of this local check.
 
-1. **One-Dimensional W-NETR for Non-Invasive Single Channel Fetal ECG Extraction** — [PubMed 37043321](https://pubmed.ncbi.nlm.nih.gov/37043321/)
-2. **Differentiable Consistency Constraints for Improved Deep Speech Enhancement (Mixture Consistency)** — Wisdom et al., [arXiv:1811.08521](https://arxiv.org/abs/1811.08521)
-3. **DCCRN: Deep Complex Convolution Recurrent Network** — Hu et al., [arXiv:2008.00264](https://arxiv.org/abs/2008.00264)
-4. **Hybrid Transformers for Music Source Separation (HT Demucs)** — Rouard et al., [arXiv:2211.08553](https://arxiv.org/abs/2211.08553)
-5. **Dual-Domain Cascaded U-Net** — [arXiv:1911.01458](https://arxiv.org/abs/1911.01458)
+### 2.3 Counterfactual checks
+
+**Removing one dot.** In Phase 6A the legacy model saw 300 pairs over 100 background groups. It read IND in 224/300 complete examples and 8/300 after removal of the second dot of I, a paired difference of 72.0 pp [67.0, 77.0]. This tests sensitivity to the second dot. The initial dot needs its own acoustic check.
+
+**Same-track injections.** P1 used 16 eight-second windows outside the target regions in four musical blocks. Local placement used level, stereo correlation, sidebands and percussion. Our criterion required at least 7/8 positive readings, at least one physical measure in the top 5% relative to reference blanks, at least 13/16 hits with at most one false fill on paired injections, and at least 6/8 hits with at most one false fill on the nearest subset. At reference amplitude, 8F classified all 288 positive and 288 negative cells correctly, suggesting an easy condition. With a quarter-amplitude sine and altered stereo ratio, each initial B dot was recovered in only 6/16 cases, while B256 was falsely filled in 4/16. These trials share backgrounds.
+
+**Source separation and editions.** BS-RoFormer vocal removal raised measured amplitude at B108 by about 24%, but routed some of the initial B signal to the vocal stem. The aligned QQ Music version and CD gave identical text. The game edit omits B. We treat these sources as correlated.
+
+### 2.4 The final THE
+
+This is the article in B, `AND CREATE THE FUTURE`. Both L1 runs and L2 in the [W-NETR baseline](tests/expected_stella.json) read THE. The 8F grid decoder gives TI E.
+
+Removing dots three and four of H leaves I and extends the four-cell letter gap to an eight-cell word gap. E stays in place. The disputed centers are at 02:34.819 and 02:34.913. The [cell export example](REPRODUCE.md) gives 8F key scores near 0.039 and 0.580 with 1000 Hz and a half-second lead-in.
+
+THE and TI E occupy equal lengths on this grid. Only B371 and B373 differ. Their scores ranged from 0.037 to 0.039 and 0.580 to 0.864. Independent cell scoring favored `01`, whereas THE requires `11` and TI E requires `00`. Moving the carrier to the local estimate of 999.375 Hz lowered the second score to about 0.40.
+
+A matched comparison using the legacy parameters (1000.53 Hz, 21.25 cells/s, cell-center sampling) puts both model generations and the classical template side by side:
+
+![Four dots of H: matched comparison of v1.0.1, 8F, 8F without HF, and classical DSP](assets/post101_the.png)
+
+|Method|Dot 1|Dot 2|Dot 3 (B371, 02:34.819)|Dot 4 (B373, 02:34.913)|
+|---|---:|---:|---:|---:|
+|v1.0.1 (cell center)|1.000|0.999|0.335|0.670|
+|8F (cell center)|1.000|0.997|0.048|0.550|
+|8F without HF (cell center)|1.000|0.998|0.040|0.334|
+|Classical template contribution|+0.581|+0.394|−0.324|+0.620|
+
+The legacy fixed-grid decoder accumulates `score − 0.5` per keyed cell, so THE beats TI E only when the two disputed scores sum above 1. The v1.0.1 sum was **1.0047**, winning by a margin of just **+0.0047**; switching from single-frame center sampling to the central 60% cell mean drops the same v1.0.1 trace to 0.9512 and flips it to TI E. In variable-duration decoding, splicing only v1.0.1's frame scores across those two cells into 8F likewise changes 8F's output from TIEE back to THE. The classical template favored THE because Dot 4 (+0.620) outweighed Dot 3 (−0.324), with neither cell triggering the high-band bonus. All three methods show weak support for B371.
+
+We added an extra dot at B371 in two crops with eight phases each. A weak-odd signal at half the interior amplitude reference was detected in 16/16 trials. A sine at quarter amplitude was detected in 0/16. Both waveform and amplitude changed. These probes show sensitivity to an added dot. They leave masking, cancellation and a missing original dot open. We label THE a contextual restoration.
+
+## 3. Matched six-system comparison
+
+We reran six frozen systems on the same S_accept development set. Each of 20 background groups contributed two eight-second windows. The same random two-word string was mixed with weak odd harmonics, strong odd harmonics, a pure sine and a low-pass condition. The carriers were 1000.5 or 1056.4 Hz, the dot length was 47.059 ms, and gaps were 3/7 cells. Fundamental-band SNR was −7 dB in the right channel. The second pass raises the demodulator frequency by 2.5 Hz for every input branch. The audio is identical across offsets.
+
+All systems used the same variable-duration decoder, known dot length and no lexicon. CUDA inference used batches of 32. Inputs matched each model's frontend. 8F used the corrected cached features. 8C used one seed, the others three. 8B applied the mean of three high-frequency residual corrections to the 7BC ensemble. Every 8E and 8F trial transcript matched the previous paired archive. Training budgets differed.
+
+CER divides total Levenshtein edits by total reference characters, including spaces. Each harmonic condition contributes 365 characters for 730 combined. Sine contributes another 365. We resampled whole background groups to preserve pairing.
+
+![Edit counts at nominal carrier and +2.5 Hz. All rows use the same 730 reference characters.](assets/post101_models.png)
+
+|System|Harmonic, 0 Hz|Harmonic, +2.5 Hz|Sine, 0 Hz|Harmonic difference vs v1 at 0 Hz, pp [95% interval]|
+|---|---:|---:|---:|---:|
+|v1.0.1 W-NETR|214 / 29.32%|213 / 29.18%|29.32%|Reference|
+|7BC, synthesis and edge supervision|194 / 26.58%|226 / 30.96%|26.58%|−2.74 [−5.99, +0.27]|
+|8B, high-band residual|107 / 14.66%|140 / 19.18%|26.30%|−14.66 [−23.04, −7.64]|
+|8C, joint model from scratch|84 / 11.51%|89 / 12.19%|27.67%|−17.81 [−27.27, −9.43]|
+|8E, broader training distribution|82 / 11.23%|102 / 13.97%|27.67%|−18.08 [−28.03, −9.40]|
+|**8F, packaged weights**|**92 / 12.60%**|**93 / 12.74%**|30.14%|−16.71 [−26.50, −8.20]|
+
+Run `python recheck_counts.py` to recompute these numbers and low-pass results from anonymized counts. Paired percentile bootstrap uses 10,000 draws and seed 88132. The script reproduces aggregate statistics. Recreating all predictions requires the original backgrounds and research checkpoints. S_accept was used in engineering acceptance. Intervals describe variation across these backgrounds, excluding uncertainty from model selection.
+
+### 3.1 What 8F traded off
+
+8E scored better at nominal frequency. Across ±2.5 and ±5 Hz, combined harmonic CER went from 17.98% to 16.88%, a change of −1.10 pp [−2.87, +0.54]. On 320 seconds of unmodified music, nominal-frequency alarms rose from three to four. We count every event above 0.5 for at least 35 ms, merging events within 500 ms.
+
+A separate 360-trial stress test crossed 700/1000/1350 Hz, 35/47.059/68 ms, two waveforms and 20 backgrounds. Known-duration CER changed from 37.76% to 35.32%, difference −2.44 pp [−5.28, +0.23]. The exploratory 35 ms subgroup improved by 5.56 pp, while 68 ms regressed by 0.72 pp. No multiplicity correction was applied.
+
+The historical T pool comprised 38 groups including three MP3 groups. Repeated evaluations informed expansion decisions. The often-quoted 9.50% for 8E belongs to that historical task. There is no fresh external blind test here. Static offsets also differ from time-varying drift. A supplementary within-window sweep yielded 66 versus 71 edits out of 365 characters for 8E and 8F.
+
+## 4. Architecture and training record
+
+![WNetWidebandV2 architecture](arch_diagrams/arch_4_v2_wideband_wnetr.svg)
+
+- **Baseband.** Each eight-second stereo window is resampled to 8 kHz and demodulated to 1,000 complex samples/s. Real and imaginary channels for stereo and residual form a [6,8000] input. Two U-Nets operate on a mid/side/residual transform with widths 32, 64, 96, 128 and 192. Four bridges use multiplicative modulation and concatenated gated linear units. The two raw estimates share the mixture consistency correction equally.
+- **Harmonics.** At 44.1 kHz, nine odd orders from 3 to 19 each have five features per frame, covering difference-channel line excess, stereo amplitude ratio, three-frame coherence, bandwidth validity and transient activity. Shared convolutions and masked attention produce a 48-channel sequence. Fusion occurs in the Morse decoder and the joint key/edge trunk. Valid bandwidth alone does not establish a keyed harmonic.
+- **Timing.** Frame i is centered at the nearest sample to (i+0.5) × 220.5. A 20 ms Hann window feeds a 4096-point transform. The old integer hop led by about 63 ms at the end of B. Correcting the phase advance with physical frequency and actual sample times moved the coherence of a stable 19 kHz tone from 0.539 to approximately 1. Inputs below 22050 Hz disable the high branch. Other non-native inputs are resampled for it.
+- **Outputs.** Each seed has 6,280,059 parameters. The model predicts a four-channel complex baseband target plus 1,600 key and edge logits. The CLI averages seed logits and blends overlapping windows with a two-second hop before the sigmoid. It returns two text fields. Full-rate separated audio is not exported.
+- **Data.** The three seeds shared 20,000 eight-second mixes from 1,459 training tracks, excluding the target and its album. Random and confusable characters, 620–1450 Hz, 25–100 ms and −12 to +18 dB were sampled with extra density near the target regime. Roughly 18% had no injection. Training included multiple waveforms, drift, pulse phase resets and musical interference. About 25% used zero demodulation offset, the rest a per-example uniform offset in ±6 Hz shared by both branches. Whole-band dropout was 45%, with additional 20% per-order dropout.
+- **Optimization.** AdamW, batch 32, 28 epochs, two warmup epochs, peak learning rate 0.0015 and cosine decay to 0.00003. Loss combined waveform L1 (0.4), multi-resolution STFT magnitude L1 (0.15), key BCE (1) and edge BCE (0.15). S_dev selection used mean harmonic CER plus 0.7 times mean sine CER across 0 and +2.5 Hz, 0.2 times the worst H-to-R false-fill rate and 0.004 times the nominal negative event count. Seeds 42, 1024 and 2026 selected epochs 26, 24 and 26. Seed 42 passed an S_accept gate before the other runs.
+
+## 5. Decoder and classical controls
+
+The grid decoder estimates phase using squared key-score differences and the supplied dot length. It searches A–Z, comma and period by adding clipped log odds for keyed cells. The CLI resamples the low band before cropping, aligns the last window to 5 ms and averages ±0.3 cell around each center. Use `--grid-origin` for a supplied origin and `--cells-csv` for per-cell scores.
+
+P2 used 16 same-track backgrounds with four random word pairs each. Over 576 reference characters per level, variable-duration versus grid decoding yielded 16 versus 7 errors at −9 dB, and 3 versus 1 at −3 dB. The grid has prior knowledge of 4/8 spacing. Forcing A232/233 or B451 off still yielded a comma or period. Legal-code constraints can restore missing elements.
+
+The classical experiment combined the legacy 6 kHz detector with five short windows per cell at full sample rate. At least three harmonics had to exceed their sidebands by 8 dB. Rolling support by about 37% of the sequence served as a timing control. With a shared adaptive scale, baseline / synchronous / shifted edits were 324 / 288 / 327 at −9 dB and 133 / 95 / 164 at −3 dB out of 576. Sine edit totals were unchanged at nominal gain, though the gate can activate. This test supplied the start and total cell count in addition to frequency and timing.
+
+## 6. Reproduction scope
+
+Use the example above for the conditional decode and add `--zero-hf` for a fixed-weight ablation. Use `tests/test_release_v2.py` for basic frontend and model checks, `morse_sep.py` for legacy inference, and `dsp/verify.py` with ffmpeg for legacy DSP. See [the reproduction guide](REPRODUCE.md) for `train/train_v2.py` (index, training, full or partial transfer, resume, offsets, wide tests and high-band ablation) and `dsp/dsp44_fusion.py --benchmark` (per-cell evidence, trial edits and shifted controls).

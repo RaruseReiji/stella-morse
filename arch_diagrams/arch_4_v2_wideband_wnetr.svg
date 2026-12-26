@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 880" width="1560" height="880" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <marker id="arr-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7e22ce"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="1560" height="880" fill="#f8fafc" rx="14"/>
+
+  <!-- Header -->
+  <text x="780" y="34" text-anchor="middle" font-size="19" font-weight="700" fill="#0f172a">
+    WNetWidebandV2 (End-to-End Multi-Harmonic Wideband Dual U-Net, 6.28M Params)
+  </text>
+  <text x="780" y="54" text-anchor="middle" font-size="12" fill="#475569">
+    1 kHz Complex Baseband [B, 6, 8000] + 44.1 kHz Odd Harmonics k=3..19 [B, 9, 5, 1600] → Concat-GLU Dual U-Net + Dual-Point HF Gated Fusion → Baseband &amp; 5 ms Keying/Edge
+  </text>
+
+  <!-- TOP INPUT 1: 1 kHz Complex Baseband -->
+  <g filter="url(#sh)">
+    <rect x="440" y="68" width="460" height="62" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+    <text x="670" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">Input 1: 1 kHz Complex Baseband x6 [B, 6, 8000]</text>
+    <text x="670" y="106" text-anchor="middle" font-size="10.3" fill="#134e4a">Stereo 8 kHz → Demod f_c (620–1450 Hz) → M, D, Res (Re/Im = 6 ch)</text>
+    <text x="670" y="122" text-anchor="middle" font-size="10" font-weight="600" fill="#0f766e">→ Left U_bg Encoder &amp; Right U_morse Encoder</text>
+  </g>
+
+  <!-- TOP-RIGHT INPUT 2: 44.1 kHz Odd Harmonics -->
+  <g filter="url(#sh)">
+    <rect x="940" y="68" width="580" height="62" rx="10" fill="#faf5ff" stroke="#7e22ce" stroke-width="1.6"/>
+    <text x="1230" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#581c87">Input 2: 44.1 kHz High Odd Harmonics feats_hf [B, 9, 5, 1600]</text>
+    <text x="1230" y="106" text-anchor="middle" font-size="10.3" fill="#6b21a8">k ∈ {3,5,7,9,11,13,15,17,19} @ 20 ms win / 5 ms hop: [NB Excess, log(R/L), PhaseCoh, bw_valid, Hi-Hat]</text>
+    <text x="1230" y="122" text-anchor="middle" font-size="10" font-weight="600" fill="#7e22ce">→ HighBandOrderEncoder (Order-Shared Dilated ResConv + Masked Attention → h_hf [B, 48, 1600])</text>
+  </g>
+
+  <!-- Routing Input 1 -->
+  <path d="M 440 99 L 116 99 L 116 162" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#arr-a)"/>
+  <path d="M 860 130 L 860 162" fill="none" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+  <!-- ==================== LEFT U-NET: U_bg (32, 64, 96, 128, 192) ==================== -->
+  <text x="335" y="152" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">Left U-Net: U_bg (32, 64, 96, 128, 192)</text>
+
+  <rect x="84" y="166" width="64" height="42" rx="5" fill="#fde68a" stroke="#b45309" stroke-width="1.4"/>
+  <text x="116" y="184" text-anchor="middle" font-size="10.2" font-weight="700" fill="#78350f">32 ch</text>
+  <text x="116" y="198" text-anchor="middle" font-size="9.2" fill="#92400e">8000 (1ms)</text>
+  <rect x="140" y="240" width="66" height="38" rx="5" fill="#fcd34d" stroke="#b45309" stroke-width="1.4"/>
+  <text x="173" y="257" text-anchor="middle" font-size="10.2" font-weight="700" fill="#78350f">64 ch</text>
+  <text x="173" y="271" text-anchor="middle" font-size="9.2" fill="#92400e">4000 (2ms)</text>
+  <rect x="196" y="312" width="68" height="36" rx="5" fill="#fbbf24" stroke="#b45309" stroke-width="1.4"/>
+  <text x="230" y="329" text-anchor="middle" font-size="10.2" font-weight="700" fill="#78350f">96 ch</text>
+  <text x="230" y="342" text-anchor="middle" font-size="9.2" fill="#78350f">2000 (4ms)</text>
+  <rect x="250" y="384" width="70" height="36" rx="5" fill="#f59e0b" stroke="#92400e" stroke-width="1.4"/>
+  <text x="285" y="401" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">128 ch</text>
+  <text x="285" y="414" text-anchor="middle" font-size="9.2" fill="#fef3c7">1000 (8ms)</text>
+
+  <g filter="url(#sh)">
+    <rect x="220" y="454" width="236" height="56" rx="8" fill="#78350f" stroke="#451a03" stroke-width="1.6"/>
+    <text x="338" y="474" text-anchor="middle" font-size="10.8" font-weight="700" fill="#fef3c7">Bottleneck: 192 ch · 500 (16ms)</text>
+    <text x="338" y="492" text-anchor="middle" font-size="9.8" fill="#fde68a">Dilated ResConv (1,2,4,8) + 2-Layer BiGRU</text>
+  </g>
+
+  <rect x="358" y="384" width="70" height="36" rx="5" fill="#f59e0b" stroke="#92400e" stroke-width="1.4"/>
+  <text x="393" y="401" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">128 ch</text>
+  <text x="393" y="414" text-anchor="middle" font-size="9.2" fill="#fef3c7">db3</text>
+  <rect x="414" y="312" width="68" height="36" rx="5" fill="#fbbf24" stroke="#b45309" stroke-width="1.4"/>
+  <text x="448" y="329" text-anchor="middle" font-size="10.2" font-weight="700" fill="#78350f">96 ch</text>
+  <text x="448" y="342" text-anchor="middle" font-size="9.2" fill="#78350f">db2</text>
+  <rect x="470" y="240" width="66" height="38" rx="5" fill="#fcd34d" stroke="#b45309" stroke-width="1.4"/>
+  <text x="503" y="257" text-anchor="middle" font-size="10.2" font-weight="700" fill="#78350f">64 ch</text>
+  <text x="503" y="271" text-anchor="middle" font-size="9.2" fill="#92400e">db1</text>
+  <rect x="526" y="166" width="64" height="42" rx="5" fill="#fde68a" stroke="#b45309" stroke-width="1.4"/>
+  <text x="558" y="184" text-anchor="middle" font-size="10.2" font-weight="700" fill="#78350f">32 ch</text>
+  <text x="558" y="198" text-anchor="middle" font-size="9.2" fill="#92400e">db0</text>
+
+  <path d="M 148 208 L 160 237" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr-a)"/>
+  <path d="M 206 278 L 216 309" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr-a)"/>
+  <path d="M 260 348 L 270 381" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr-a)"/>
+  <path d="M 302 420 L 314 451" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr-a)"/>
+  <path d="M 372 454 L 382 423" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 420 384 L 434 351" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 474 312 L 488 281" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 526 240 L 540 211" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="148" y1="187" x2="522" y2="187" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arr-g)"/>
+  <line x1="206" y1="259" x2="466" y2="259" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arr-g)"/>
+  <line x1="264" y1="330" x2="410" y2="330" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arr-g)"/>
+  <line x1="320" y1="402" x2="354" y2="402" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arr-g)"/>
+
+  <rect x="612" y="466" width="90" height="44" rx="7" fill="#fffbeb" stroke="#b45309" stroke-width="1.5"/>
+  <text x="657" y="485" text-anchor="middle" font-size="10.8" font-weight="700" fill="#92400e">B_raw</text>
+  <text x="657" y="500" text-anchor="middle" font-size="9.2" fill="#78350f">[B, 4, 8000]</text>
+  <path d="M 558 208 L 558 488 L 608 488" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr-a)"/>
+
+  <!-- ==================== 4× CONCAT-GLU CROSS-BRANCH BRIDGES ==================== -->
+  <rect x="576" y="140" width="270" height="22" rx="5" fill="#fff7ed" stroke="#fb923c" stroke-width="1.2"/>
+  <text x="711" y="155" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c2410c">4× Concat-GLU Bridges: m⊙(1+g) + GLU([m,db])</text>
+
+  <line x1="590" y1="187" x2="824" y2="187" stroke="#ea580c" stroke-width="1.9" marker-end="url(#arr-o)"/>
+  <rect x="652" y="176" width="118" height="22" rx="11" fill="#ffedd5" stroke="#ea580c" stroke-width="1.2"/>
+  <text x="711" y="191" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">Concat-GLU (32)</text>
+
+  <line x1="536" y1="259" x2="880" y2="259" stroke="#ea580c" stroke-width="1.9" marker-end="url(#arr-o)"/>
+  <rect x="652" y="248" width="118" height="22" rx="11" fill="#ffedd5" stroke="#ea580c" stroke-width="1.2"/>
+  <text x="711" y="263" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">Concat-GLU (64)</text>
+
+  <line x1="482" y1="330" x2="936" y2="330" stroke="#ea580c" stroke-width="1.9" marker-end="url(#arr-o)"/>
+  <rect x="652" y="319" width="118" height="22" rx="11" fill="#ffedd5" stroke="#ea580c" stroke-width="1.2"/>
+  <text x="711" y="334" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">Concat-GLU (96)</text>
+
+  <line x1="428" y1="402" x2="990" y2="402" stroke="#ea580c" stroke-width="1.9" marker-end="url(#arr-o)"/>
+  <rect x="648" y="391" width="126" height="22" rx="11" fill="#ffedd5" stroke="#ea580c" stroke-width="1.2"/>
+  <text x="711" y="406" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">Concat-GLU (128)</text>
+
+  <!-- ==================== RIGHT U-NET: U_morse (32, 64, 96, 128, 192) ==================== -->
+  <text x="1085" y="152" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Right U-Net: U_morse (32, 64, 96, 128, 192)</text>
+
+  <rect x="828" y="166" width="64" height="42" rx="5" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="860" y="184" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">32 ch</text>
+  <text x="860" y="198" text-anchor="middle" font-size="9.2" fill="#1e40af">sm0</text>
+  <rect x="884" y="240" width="66" height="38" rx="5" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="917" y="257" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">64 ch</text>
+  <text x="917" y="271" text-anchor="middle" font-size="9.2" fill="#1e40af">sm1</text>
+  <rect x="940" y="312" width="68" height="36" rx="5" fill="#60a5fa" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="974" y="329" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">96 ch</text>
+  <text x="974" y="342" text-anchor="middle" font-size="9.2" fill="#1e3a8a">sm2</text>
+  <rect x="994" y="384" width="70" height="36" rx="5" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.4"/>
+  <text x="1029" y="401" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">128 ch</text>
+  <text x="1029" y="414" text-anchor="middle" font-size="9.2" fill="#dbeafe">sm3</text>
+
+  <g filter="url(#sh)">
+    <rect x="966" y="454" width="236" height="56" rx="8" fill="#1e3a8a" stroke="#172554" stroke-width="1.6"/>
+    <text x="1084" y="474" text-anchor="middle" font-size="10.8" font-weight="700" fill="#dbeafe">Bottleneck: 192 ch · 500 (16ms)</text>
+    <text x="1084" y="492" text-anchor="middle" font-size="9.8" fill="#bfdbfe">Dilated ResConv (1,2,4,8) + 2-Layer BiGRU</text>
+  </g>
+
+  <rect x="1102" y="384" width="70" height="36" rx="5" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.4"/>
+  <text x="1137" y="401" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">128 ch</text>
+  <text x="1137" y="414" text-anchor="middle" font-size="9.2" fill="#dbeafe">dm3</text>
+  <rect x="1158" y="312" width="68" height="36" rx="5" fill="#60a5fa" stroke="#7e22ce" stroke-width="2.0"/>
+  <text x="1192" y="329" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">96 ch</text>
+  <text x="1192" y="342" text-anchor="middle" font-size="9.2" fill="#581c87">dm2 (+HF)</text>
+  <rect x="1214" y="240" width="66" height="38" rx="5" fill="#93c5fd" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="1247" y="257" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">64 ch</text>
+  <text x="1247" y="271" text-anchor="middle" font-size="9.2" fill="#1e40af">dm1</text>
+  <rect x="1270" y="166" width="64" height="42" rx="5" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.4"/>
+  <text x="1302" y="184" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">32 ch</text>
+  <text x="1302" y="198" text-anchor="middle" font-size="9.2" fill="#1e40af">dm0</text>
+
+  <path d="M 892 208 L 904 237" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+  <path d="M 950 278 L 960 309" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+  <path d="M 1004 348 L 1014 381" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+  <path d="M 1046 420 L 1058 451" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+  <path d="M 1116 454 L 1126 423" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 1164 384 L 1178 351" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 1218 312 L 1232 281" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path d="M 1270 240 L 1284 211" fill="none" stroke="#15803d" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="892" y1="187" x2="1266" y2="187" stroke="#ea580c" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arr-o)"/>
+  <line x1="950" y1="259" x2="1210" y2="259" stroke="#ea580c" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arr-o)"/>
+  <line x1="1008" y1="330" x2="1154" y2="330" stroke="#ea580c" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arr-o)"/>
+  <line x1="1064" y1="402" x2="1098" y2="402" stroke="#ea580c" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arr-o)"/>
+
+  <!-- ==================== RIGHT COLUMN: HIGH-BAND ORDER ENCODER ==================== -->
+  <g filter="url(#sh)">
+    <rect x="1352" y="250" width="184" height="198" rx="10" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8"/>
+    <text x="1444" y="274" text-anchor="middle" font-size="11.5" font-weight="700" fill="#581c87">HighBandOrderEncoder</text>
+    <text x="1444" y="294" text-anchor="middle" font-size="9.8" fill="#6b21a8">Conv1d(5→48, k=7)</text>
+    <text x="1444" y="310" text-anchor="middle" font-size="9.8" fill="#6b21a8">DilatedRes(48, d=2, d=4)</text>
+    <text x="1444" y="328" text-anchor="middle" font-size="9.8" font-weight="600" fill="#7e22ce">Masked Order Attention</text>
+    <text x="1444" y="344" text-anchor="middle" font-size="9.8" fill="#6b21a8">Post DilatedRes(48, k=5)</text>
+    <line x1="1368" y1="358" x2="1520" y2="358" stroke="#d8b4fe" stroke-width="1"/>
+    <text x="1444" y="378" text-anchor="middle" font-size="10.2" font-weight="700" fill="#581c87">h_hf: [B, 48, 1600]</text>
+    <text x="1444" y="396" text-anchor="middle" font-size="10" fill="#7e22ce">× any_valid [B, 1, 1600]</text>
+    <text x="1444" y="418" text-anchor="middle" font-size="9.4" fill="#6b21a8">(Zeroed when bw_valid==0)</text>
+  </g>
+  <path d="M 1444 130 L 1444 246" fill="none" stroke="#7e22ce" stroke-width="1.8" marker-end="url(#arr-p)"/>
+
+  <!-- Fusion Point 1: HF -> dm2 -->
+  <path d="M 1352 330 L 1230 330" fill="none" stroke="#7e22ce" stroke-width="2" marker-end="url(#arr-p)"/>
+  <rect x="1238" y="302" width="106" height="22" rx="5" fill="#f3e8ff" stroke="#9333ea" stroke-width="1"/>
+  <text x="1291" y="317" text-anchor="middle" font-size="9.2" font-weight="700" fill="#6b21a8">Fusion 1: Gated</text>
+
+  <!-- T_raw -->
+  <rect x="1250" y="514" width="90" height="44" rx="7" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="1295" y="533" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1e3a8a">T_raw</text>
+  <text x="1295" y="548" text-anchor="middle" font-size="9.2" fill="#1e40af">[B, 4, 8000]</text>
+  <path d="M 1302 208 L 1302 224 L 1344 224 L 1344 484 L 1295 484 L 1295 510" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arr-b)"/>
+
+  <!-- ==================== BOTTOM: MIXTURE CONSISTENCY & JOINT HEADS ==================== -->
+  <rect x="720" y="466" width="112" height="44" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,2"/>
+  <text x="776" y="485" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">Observed X_LR</text>
+  <text x="776" y="500" text-anchor="middle" font-size="9.2" fill="#64748b">[B, 4, 8000]</text>
+  <line x1="776" y1="510" x2="776" y2="584" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+  <path d="M 657 510 L 657 584" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#arr-a)"/>
+  <path d="M 1295 558 L 1295 622 L 964 622" fill="none" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+  <g filter="url(#sh)">
+    <rect x="540" y="588" width="420" height="70" rx="10" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.8"/>
+    <text x="750" y="610" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4c1d95">Mixture Consistency Projection</text>
+    <text x="750" y="630" text-anchor="middle" font-size="10.8" fill="#5b21b6">Δ = X_LR - (T_raw + B_raw)   →   T_hat = T_raw + 0.5 Δ</text>
+    <text x="750" y="648" text-anchor="middle" font-size="10" fill="#64748b">Supervised by L1 + Multi-Resolution STFT Magnitude Loss</text>
+  </g>
+
+  <!-- Output Path A: Waveform -->
+  <path d="M 540 632 L 474 632 L 474 760 L 452 760" fill="none" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-t)"/>
+  <g filter="url(#sh)">
+    <rect x="30" y="714" width="418" height="92" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+    <text x="239" y="740" text-anchor="middle" font-size="12.2" font-weight="700" fill="#115e59">Output Path A: Separated Complex Baseband</text>
+    <text x="239" y="762" text-anchor="middle" font-size="10.5" fill="#134e4a">T_hat [B, 4, 8000] · normalized complex target</text>
+    <text x="239" y="784" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f766e">Returned by forward() · CLI exports text + cell scores</text>
+  </g>
+
+  <!-- Output Path B: Joint Keying + Edge Head (Fusion Point 2!) -->
+  <path d="M 960 632 L 1004 632 L 1004 760 L 1020 760" fill="none" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+  <!-- Fusion Point 2: h_hf + any_valid -> Joint Keying Head -->
+  <path d="M 1444 448 L 1444 710" fill="none" stroke="#7e22ce" stroke-width="2" marker-end="url(#arr-p)"/>
+  <rect x="1364" y="564" width="160" height="24" rx="5" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.1"/>
+  <text x="1444" y="580" text-anchor="middle" font-size="9.6" font-weight="700" fill="#6b21a8">Fusion 2: h_hf + any_valid</text>
+
+  <!-- dm0 skip -->
+  <path d="M 1320 208 L 1320 710" fill="none" stroke="#60a5fa" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arr-b)"/>
+  <rect x="1248" y="650" width="110" height="20" rx="4" fill="#f8fafc" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="1303" y="664" text-anchor="middle" font-size="9.4" fill="#1d4ed8">dm0 (32 ch)</text>
+
+  <g filter="url(#sh)">
+    <rect x="1024" y="714" width="506" height="114" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.7"/>
+    <text x="1277" y="738" text-anchor="middle" font-size="12.2" font-weight="700" fill="#1e3a8a">Output Path B: Joint 5 ms Keying &amp; Edge Head</text>
+    <text x="1277" y="758" text-anchor="middle" font-size="10.3" fill="#1e40af">Concat [AvgPool5(dm0) 32ch, AvgPool5(T_hat) 4ch, h_hf 48ch, any_valid 1ch] = 85 ch</text>
+    <text x="1277" y="776" text-anchor="middle" font-size="10.3" font-weight="600" fill="#1e3a8a">→ Conv1d(85→96, k=5) + 2× DilatedResBlock1d(96, d=1,2)</text>
+    <text x="1277" y="802" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">→ key_logit [B, 1600]   &amp;   edge_logit [B, 1600]   → Soft / Flex Grid DP</text>
+  </g>
+</svg>

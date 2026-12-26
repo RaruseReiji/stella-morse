@@ -10,8 +10,9 @@
 *.yml text eol=lf
 *.cff text eol=lf
 
-# Preserve exact raw bytes for CAdES-signed SHA-256 manifests and binary artifacts
+# Preserve exact raw bytes for CAdES-signed SHA-256 manifests, signed blog archive, and binary artifacts
 *SHA256SUMS.txt -text
+BLOG_RELEASE.md -text
 *.sig.json -text
 *.p7s binary
 *.pt binary

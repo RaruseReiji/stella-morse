@@ -16,3 +16,6 @@ last.pt
 *.log
 *.wav
 *.npy
+
+tracks.csv
+last_s*.pt
