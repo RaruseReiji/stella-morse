@@ -37,6 +37,8 @@ Reference dictionary-free conditional outputs (no English lexicon; given segment
   * Seg B: L1 `IND WILL CARRY ON THEIR LOVE AND CREATE THE FUTUREAK` (CUDA `bf16`) / `...CAHRY...` (CPU `fp32`) | L2 `IND WIR D CAHRY ON THEIR LOVE AND CREATE THE FUTURE.`
   * Seg C: L1 `HE MACUINES THEY LEFT BEH` | L2 `IHE MACHINES THEY LEFT BEH`
 
+![Full A/B/C Spectrogram Separation & Keying Comparison (Original vs v1.0.1 W-NETR vs v2.0 8F)](assets/stella_abc_sep_compare_light.png)
+
 ## Package Contents
 
 * **v2.0 Wideband Inference & Verification**:

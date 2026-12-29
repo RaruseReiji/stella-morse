@@ -576,11 +576,14 @@ C  HE MACHINES THEY LEFT BEH
 ## 本文相关信息
 
 * **博客原文链接**：[https://blog.rarusereiji.org/article/10](https://blog.rarusereiji.org/article/10)
-* **最后更新时间**：北京时间 2026-12-26 22:52:06（2026-12-26T22:52:06+08:00）
+* **最后更新时间**：北京时间 2026-12-26 22:52:06（`2026-12-26T22:52:06+08:00`）
 
-文字内容的 CAdES-B-LT 电子签名（针对原字节签署归档 BLOG_RELEASE.md，根证书见仓库根目录 [
-oot-ca.pem](../root-ca.pem)）：
+文字内容的 CAdES-B-LT 电子签名（针对原字节签署归档 `BLOG_RELEASE.md`，根证书见仓库根目录 [`root-ca.pem`](../root-ca.pem)）：
 
 | File | Size | Detached Signature - CMS | Detached Signature - Readable JSON | SHA-256 |
 | :--- | :--- | :--- | :--- | :--- |
-| [BLOG_RELEASE.md](BLOG_RELEASE.md) | 71.2 KiB | [BLOG_RELEASE.md.p7s](BLOG_RELEASE.md.p7s) | [BLOG_RELEASE.md.sig.json](BLOG_RELEASE.md.sig.json) | 795d1531359ab9b0184139c5b5dd3af4854e7352427d92bcf40d7eb0b87b8beb |
+| [`BLOG_RELEASE.md`](BLOG_RELEASE.md) | 71.2 KiB | [`BLOG_RELEASE.md.p7s`](BLOG_RELEASE.md.p7s) | [`BLOG_RELEASE.md.sig.json`](BLOG_RELEASE.md.sig.json) | `795d1531359ab9b0184139c5b5dd3af4854e7352427d92bcf40d7eb0b87b8beb` |
+
+### 补充附图（原发于博客评论区，未改动已签署正文）
+
+![《breath of stella》A / B / C 三段原音频、v1.0.1 与 v2.0 (8F) 分离电码时频图及 5 ms 按键概率对比](../assets/stella_abc_sep_compare_light.png)

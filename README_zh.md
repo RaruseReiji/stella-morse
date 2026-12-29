@@ -37,6 +37,8 @@
   * B 段：L1 `IND WILL CARRY ON THEIR LOVE AND CREATE THE FUTUREAK`（CUDA `bf16`）/ `...CAHRY...`（CPU `fp32`）| L2 `IND WIR D CAHRY ON THEIR LOVE AND CREATE THE FUTURE.`
   * C 段：L1 `HE MACUINES THEY LEFT BEH` | L2 `IHE MACHINES THEY LEFT BEH`
 
+![《breath of stella》A / B / C 三段原音频、v1.0.1 与 v2.0 (8F) 分离电码时频图及 5 ms 按键概率对比](assets/stella_abc_sep_compare_light.png)
+
 ## 发布包目录说明
 
 * **v2.0 全频带推理与复核**：
